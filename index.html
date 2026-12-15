@@ -53,10 +53,10 @@ h1 i{background:linear-gradient(100deg,#e0245e,#f76707 55%,#8a3ffc);-webkit-back
 #aviso span{display:inline-block;background:var(--accent);border-radius:30px;padding:5px 16px;animation:sobe 1.4s forwards}
 @keyframes sobe{0%{opacity:0;transform:translateY(12px) scale(.8)}15%,70%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-16px)}}
 #barra{flex:none;border-top:2px solid var(--line);background:#fff;padding:8px 0 calc(var(--sb) + 8px)}
-#cores{display:flex;gap:10px;overflow-x:auto;padding:4px 12px;touch-action:pan-x;-webkit-overflow-scrolling:touch;min-height:66px}
-#cores button{flex:none;width:58px;height:58px;border-radius:50%;border:0;padding:4px;background:conic-gradient(#2e9e5b var(--p),#e9e4f1 0)}
-#cores button span{display:flex;width:100%;height:100%;border-radius:50%;align-items:center;justify-content:center;font:600 1.25rem var(--display);border:2px solid #fff}
-#cores button[aria-pressed=true]{transform:scale(1.14);box-shadow:0 0 0 3px var(--fg)}
+#cores{display:flex;gap:10px;overflow-x:auto;padding:8px 12px;touch-action:pan-x;-webkit-overflow-scrolling:touch;min-height:66px}
+#cores button{flex:none;width:50px;height:50px;border-radius:50%;border:0;padding:4px;background:conic-gradient(#2e9e5b var(--p),#e9e4f1 0)}
+#cores button span{display:flex;width:100%;height:100%;border-radius:50%;align-items:center;justify-content:center;font:600 1.1rem var(--display);border:2px solid #fff}
+#cores button[aria-pressed=true]{transform:scale(1.08);box-shadow:0 0 0 3px var(--fg)}
 .veu{position:absolute;inset:0;background:rgba(30,10,50,.55);display:flex;align-items:center;justify-content:center;padding:20px}
 .cx{width:100%;max-width:340px;background:#fff;border-radius:24px;padding:22px 18px;text-align:center;display:flex;flex-direction:column;gap:10px;max-height:100%;overflow-y:auto}
 .cx h2{margin:0;font:600 1.7rem var(--display)}
@@ -88,8 +88,10 @@ input{-webkit-user-select:text;user-select:text;font:700 18px var(--body);color:
 .baixo .est b:nth-child(2){animation-delay:.25s}.baixo .est b:nth-child(3){animation-delay:.5s}
 @keyframes entra{from{transform:translateY(110%)}}
 @keyframes estrela{from{transform:scale(0) rotate(-180deg);opacity:0}}
+#atu{position:absolute;right:10px;top:calc(var(--st) + 12px);width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:#fff;font-size:1.2rem;padding:0}
+#atu.nova{border-color:var(--accent);box-shadow:0 0 0 4px rgba(214,51,108,.25)}
 .chip{white-space:nowrap}
-@media (max-width:400px){.top{padding:0 6px;gap:4px}.g{gap:4px}.chip{min-width:36px;padding:0 7px;font-size:1rem}#tempo{font-size:1.2rem;min-width:0;padding:0 10px}}
+@media (max-width:400px){h1{font-size:1.9rem}#atu{width:38px;height:38px;font-size:1rem}.top{padding:0 6px;gap:4px}.g{gap:4px}.chip{min-width:36px;padding:0 7px;font-size:1rem}#tempo{font-size:1.2rem;min-width:0;padding:0 10px}}
 /* tablet: mesmo link, tela própria */
 @media (min-width:700px) and (min-height:600px){
   h1{font-size:3.4rem}.sub{font-size:1.15rem}
@@ -97,7 +99,7 @@ input{-webkit-user-select:text;user-select:text;font:700 18px var(--body);color:
   .card b{font-size:1.35rem}.card small{font-size:.95rem}.nivel{font-size:1.15rem}.abas button{font-size:1.3rem;padding:14px}
   .top{padding:0 18px}.g{gap:10px}.chip{height:58px;min-width:58px;font-size:1.45rem}#tempo{font-size:2rem;min-width:140px}
   #aviso{top:calc(var(--st) + 76px);font-size:1.7rem}
-  #cores{gap:14px;min-height:90px;padding:6px 18px}#cores button{width:74px;height:74px}#cores button span{font-size:1.6rem}
+  #cores{gap:14px;min-height:90px;padding:6px 18px}#cores button{width:66px;height:66px}#cores button span{font-size:1.4rem}
   .cx{max-width:440px;padding:30px 26px}.cx p{font-size:1.1rem}.veu.baixo .cx{max-width:480px}
 }
 @media (min-width:900px) and (min-height:600px) and (orientation:landscape){
@@ -112,6 +114,7 @@ input{-webkit-user-select:text;user-select:text;font:700 18px var(--body);color:
 </head>
 <body>
 <section class="tela" id="home">
+  <button type="button" id="atu" aria-label="Atualizar o aplicativo">🔄</button>
   <h1>Pinta <i>Vânia</i></h1>
   <p class="sub" id="resumo"></p>
   <div class="nivel" id="nivel"></div>
@@ -138,7 +141,7 @@ input{-webkit-user-select:text;user-select:text;font:700 18px var(--body);color:
 
 <script>
 'use strict';
-var VERSAO='2026-12-15.14';
+var VERSAO='2026-12-15.15';
 /* ---------- registro do que acontece, para achar bug (fica só neste celular até enviar) ---------- */
 var LOG=(function(){try{return JSON.parse(localStorage.getItem('pv2log'))||[]}catch(e){return []}})(),logT=0;
 function salvaLog(){clearTimeout(logT);logT=0;try{localStorage.setItem('pv2log',JSON.stringify(LOG))}catch(e){LOG=LOG.slice(-500)}}
@@ -660,15 +663,22 @@ document.addEventListener('visibilitychange',function(){
     if(G){gravar();pausa()}
   }
 });
-/* reinicia sozinho quando sai versão nova (só fora da partida) */
-function procuraNova(){
+/* versão nova: reinicia sozinho só quando ela não está usando; o botão 🔄 atualiza na hora */
+var ultimoToque=Date.now();
+document.addEventListener('pointerdown',function(){ultimoToque=Date.now()},true);
+function atualiza(){salvaLog();gravar();location.reload()}
+function procuraNova(voltou){
   fetch('index.html',{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){
     var m=/var VERSAO='([^']+)'/.exec(t);
-    if(m&&m[1]!==VERSAO&&!G)location.reload();
+    if(!m||m[1]===VERSAO)return;
+    $('#atu').classList.add('nova');
+    if(!G&&(voltou===true||Date.now()-ultimoToque>60000))atualiza();
   }).catch(function(){});
 }
-setTimeout(procuraNova,2000);setInterval(procuraNova,30000);
-document.addEventListener('visibilitychange',function(){if(!document.hidden)procuraNova()});
+$('#atu').onclick=atualiza;
+setTimeout(function(){procuraNova(Date.now()-ultimoToque<2500?false:true)},2000);
+setInterval(procuraNova,30000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)procuraNova(true)});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
 requestAnimationFrame(quadro);
 log({ev:'app aberto',versao:VERSAO,tela:[innerWidth,innerHeight]});
