@@ -82,8 +82,8 @@ g.flash .ln{stroke-dasharray:5 4}
 .hl{fill:rgba(255,255,255,.22)}
 .hit{fill:none;stroke:transparent;stroke-width:5;pointer-events:stroke}
 .hit.wide{stroke-width:16;stroke-linecap:round}
-.badge circle{fill:var(--card);stroke:var(--accent);stroke-width:1.5}
-.badge text{font:800 9px var(--body);fill:var(--fg);text-anchor:middle;dominant-baseline:central}
+.badge circle{fill:#fff;fill-opacity:.92;stroke:var(--accent);stroke-width:.8}
+.badge text{font:800 5.6px var(--body);fill:var(--fg);text-anchor:middle;dominant-baseline:central}
 .pal{flex:none;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 .sw{width:44px;height:44px;border-radius:50%;border:3px solid var(--card);box-shadow:0 0 0 2px var(--line);cursor:pointer;font:800 .8rem var(--body);display:grid;place-items:center;padding:0;transition:transform .12s}
 .sw[aria-pressed="true"]{box-shadow:0 0 0 3px var(--accent);transform:scale(1.14)}
@@ -358,6 +358,10 @@ var S={lv:0,v:0,L:null,note:'',paint:{},hist:[],sel:null,hintsLeft:0,peeksLeft:0
 var BEST=load();
 function load(){try{return JSON.parse(localStorage.getItem('pinta-vania')||'{}')}catch(e){return {}}}
 function save(){try{localStorage.setItem('pinta-vania',JSON.stringify(BEST))}catch(e){}}
+/* bônus de espiar e nível (o nível sobe quando ela termina as 6 fases) */
+var EX=(function(){try{return JSON.parse(localStorage.getItem('pinta-vania-extra'))}catch(e){return null}})()||{bonus:0,nivel:1};
+function saveEx(){try{localStorage.setItem('pinta-vania-extra',JSON.stringify(EX))}catch(e){}}
+var PEGADINHAS=[0,1,1,2,2,3];
 function $(s,r){return (r||document).querySelector(s)}
 function el(h){var d=document.createElement('div');d.innerHTML=h.trim();return d.firstChild}
 
@@ -402,7 +406,7 @@ function svgFor(L,colors,live){
     });
     out+='</g>';
   });
-  return out+(L.mirror?'</g>':'')+'<rect class="ov" width="200" height="200" fill="url(#vg)"/></svg>';
+  return out+(L.mirror?'</g>':'')+'<rect class="ov" width="200" height="200" fill="url(#vg)"/><g id="badges" pointer-events="none"></g></svg>';
 }
 
 /* ---------- folha de baixo (prêmios, detalhes) ---------- */
@@ -430,6 +434,7 @@ $('#total').onclick=function(){
 /* ---------- fases ---------- */
 function renderLevels(){
   var n=$('#levels');n.innerHTML='';
+  $('.tag').textContent='jogo de pintar · nível '+EX.nivel;
   LEVELS.forEach(function(L,i){
     var b=BEST[i]||0, stars=b>=90?3:b>=70?2:b>=45?1:0;
     var s='';for(var k=0;k<3;k++)s+=k<stars?'★':'☆';
@@ -444,8 +449,10 @@ function renderLevels(){
   renderPts();
 }
 function startLevel(i,v){
-  var L=buildLevel(i,v||0);
-  S={lv:i,v:v||0,L:L,note:'',paint:{},hist:[],sel:L.palette[0][0],hintsLeft:L.hints,peeksLeft:L.peeks,armed:false,used:{h:0,p:0}};
+  if(v===undefined)v=(EX.nivel-1)%2;
+  var L=buildLevel(i,v);
+  S={lv:i,v:v,pos:null,trick:{},bonus:0,L:L,note:'',paint:{},hist:[],sel:L.palette[0][0],hintsLeft:L.hints,peeksLeft:L.peeks,armed:false,used:{h:0,p:0}};
+  S.trick=sorteiaPegadinha(PEGADINHAS[i]+EX.nivel-1);
   renderLevels();renderGame();
 }
 
@@ -458,6 +465,7 @@ function renderGame(){
   var pal=el('<div class="pal" role="group" aria-label="Cores"></div>');
   L.palette.forEach(function(p,i){
     var b=el('<button class="sw" type="button" aria-pressed="false" data-c="'+p[0]+'" style="background:'+p[0]+'"></button>');
+    b.textContent=i+1;b.style.color=lum(p[0])>.55?'#2b1a3a':'#fff';
     b.setAttribute('aria-label','Cor '+(i+1)+(L.names&&p[1]?' '+p[1]:''));
     if(L.names&&p[1])b.title=p[1];
     b.onclick=function(){S.sel=p[0];S.armed=false;S.note='';refresh()};
@@ -480,7 +488,7 @@ function renderGame(){
   };
   $('#fin').onclick=finish;
   $('#art').addEventListener('click',onArt);
-  ligaZoom();refresh();
+  ligaZoom();placeBadges();refresh();
 }
 /* ---------- zoom: dois dedos aproximam, um dedo arrasta, lupa liga e desliga ---------- */
 var Z=null,dedos={},arrastou=false;
@@ -489,7 +497,7 @@ function aplicaZoom(){
   Z.k=Math.max(1,Math.min(4,Z.k));
   var w=B[2]/Z.k,hh=B[3]/Z.k;
   Z.x=Math.max(B[0],Math.min(B[0]+B[2]-w,Z.x));Z.y=Math.max(B[1],Math.min(B[1]+B[3]-hh,Z.y));
-  sv.setAttribute('viewBox',Z.x+' '+Z.y+' '+w+' '+hh);
+  sv.setAttribute('viewBox',Z.x+' '+Z.y+' '+w+' '+hh);placeBadges();
   var z=$('#zm');if(z)z.textContent=Z.k>1.05?'➖':'🔍';
 }
 function ponto(x,y){var sv=$('#art svg'),m=sv.getScreenCTM().inverse(),p=sv.createSVGPoint();p.x=x;p.y=y;return p.matrixTransform(m)}
@@ -534,12 +542,57 @@ function ligaZoom(){
   }
   aplicaZoom();
 }
+function lum(c){var v=rgb(c);return(.299*v[0]+.587*v[1]+.114*v[2])/255}
+/* ---------- números no desenho (às vezes um deles é pegadinha) ---------- */
+function corDe(id){return S.L.regions.filter(function(r){return r.id===id})[0].color}
+function numeroDe(c){for(var i=0;i<S.L.palette.length;i++)if(S.L.palette[i][0]===c)return i+1;return 0}
+function sorteiaPegadinha(n){
+  var t={},ids=S.L.regions.filter(function(r){return !r.ns}).map(function(r){return r.id});
+  while(n>0&&ids.length){
+    var id=ids.splice(Math.floor(Math.random()*ids.length),1)[0],certo=numeroDe(corDe(id));
+    var outros=S.L.palette.map(function(p,i){return i+1}).filter(function(x){return x!==certo});
+    t[id]=outros[Math.floor(Math.random()*outros.length)];n--;
+  }
+  return t;
+}
+/* lugar do número: o ponto mais "de dentro" da parte que está visível */
+function achaPonto(g){
+  var melhor=null,nota=-1;
+  function dentro(x,y){var e=document.elementFromPoint(x,y);return !!e&&e.closest('g[data-r]')===g}
+  Array.prototype.slice.call(g.children,0,60).forEach(function(s){
+    var b=s.getBoundingClientRect();
+    for(var a=1;a<10;a++)for(var c=1;c<10;c++){
+      var x=b.left+b.width*a/10,y=b.top+b.height*c/10;if(!dentro(x,y))continue;
+      var n=0,d=[4,8,12],k;
+      for(k=0;k<d.length;k++){if(dentro(x+d[k],y)&&dentro(x-d[k],y)&&dentro(x,y+d[k])&&dentro(x,y-d[k]))n++;else break}
+      var bz=$('#zm'),r=bz&&bz.getBoundingClientRect();
+      if(r&&x>r.left-14&&y>r.top-14)n=-.5;
+      if(n>nota){nota=n;melhor={x:x,y:y}}
+    }
+  });
+  return melhor&&ponto(melhor.x,melhor.y);
+}
+function placeBadges(){
+  var g=$('#badges');if(!g)return;
+  if(!S.pos){
+    var pos={},ok=0;
+    S.L.regions.forEach(function(r){var q=achaPonto($('#art g[data-r="'+r.id+'"]'));if(q){pos[r.id]={x:+q.x.toFixed(1),y:+q.y.toFixed(1)};ok++}});
+    if(!ok)return;
+    S.pos=pos;
+  }
+  var e=Z?1/Math.sqrt(Z.k):1,o='';
+  S.L.regions.forEach(function(r){
+    var q=S.pos[r.id];if(!q||S.paint[r.id])return;
+    o+='<g class="badge" data-b="'+r.id+'" transform="translate('+q.x+' '+q.y+') scale('+e+')"><circle r="4.6"/><text>'+(S.trick[r.id]||numeroDe(r.color))+'</text></g>';
+  });
+  g.innerHTML=o;
+}
 function redrawArt(){$('#art').innerHTML=svgFor(S.L,S.paint,true);ligaZoom()}
 
 function refresh(){
   var L=S.L, n=0, tot=L.regions.length, selName='';
   L.regions.forEach(function(r){if(S.paint[r.id])n++});
-  L.palette.forEach(function(p,i){if(p[0]===S.sel)selName=L.names&&p[1]?p[1]:''});
+  L.palette.forEach(function(p,i){if(p[0]===S.sel)selName=(i+1)+(L.names&&p[1]?' ('+p[1]+')':'')});
   $('#cnt').textContent=n+' de '+tot+' partes';
   $('#pb').style.width=Math.round(n/tot*100)+'%';
   var msg=$('#msg');
@@ -550,8 +603,8 @@ function refresh(){
   f.textContent=n<tot?'Faltam '+(tot-n)+(tot-n===1?' parte':' partes')+' para terminar':'✔ Terminar e ver minha nota';
   document.querySelectorAll('.sw').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.c===S.sel))});
   $('#bu').disabled=!S.hist.length;
-  $('#bp').disabled=S.peeksLeft<=0;
-  $('#cp').textContent=S.peeksLeft+(S.peeksLeft===1?' vez':' vezes');
+  $('#bp').disabled=S.peeksLeft<=0&&EX.bonus<=0;
+  $('#cp').textContent=S.peeksLeft+(S.peeksLeft===1?' vez':' vezes')+(EX.bonus?' · +'+EX.bonus+' bônus':'');
 }
 
 function onArt(e){
@@ -561,6 +614,7 @@ function onArt(e){
   S.hist.push({id:id,prev:S.paint[id]});
   S.paint[id]=S.sel;
   paintG(g,S.sel);
+  placeBadges();
   refresh();
 }
 function paintG(g,c){
@@ -570,8 +624,9 @@ function paintG(g,c){
 }
 
 function peek(){
-  var L=S.L;if(S.peeksLeft<=0)return;
-  S.peeksLeft--;S.used.p++;refresh();
+  var L=S.L;if($('.peek')||(S.peeksLeft<=0&&EX.bonus<=0))return;
+  if(S.peeksLeft>0){S.peeksLeft--;S.used.p++}else{EX.bonus--;saveEx()}
+  refresh();
   var tgt={};L.regions.forEach(function(r){tgt[r.id]=r.color});
   var p=el('<div class="peek"><p>Olhe bem! <span class="seg">5</span></p><div class="artbox">'+svgFor(L,tgt,false)+'</div></div>');
   $('.stage').appendChild(p);
@@ -595,6 +650,8 @@ function finish(){
   var pen=L.penalty?S.used.h*2+S.used.p*3:0;
   var score=Math.max(0,raw-pen), stars=score>=90?3:score>=70?2:score>=45?1:0;
   BEST[S.lv]=Math.max(score,BEST[S.lv]||0);save();
+  var ganhou=score>=80&&EX.bonus<3;if(ganhou){EX.bonus++;saveEx()}
+  var peg=L.regions.filter(function(r){return S.trick[r.id]}).map(function(r){return r.label+' (não era '+S.trick[r.id]+', era '+numeroDe(r.color)+')'});
   renderLevels();
   var msg=['Vamos tentar de novo, Vânia? Use o Espiar.','Bom começo! Dá para chegar mais perto do modelo.','Muito bom! Quase igual ao modelo.','Perfeito, Vânia! Ficou idêntico ao modelo.'][stars];
   var st='';for(var k=0;k<3;k++)st+=k<stars?'★':'<i>★</i>';
@@ -602,17 +659,29 @@ function finish(){
   var m=$('#main');
   m.innerHTML='<div class="res"><div class="pair"><figure><div class="artbox">'+svgFor(L,S.paint,false)+'</div><figcaption>Seu quadro</figcaption></figure><figure><div class="artbox">'+svgFor(L,tgt,false)+'</div><figcaption>Modelo</figcaption></figure></div>'+
    '<div class="score"><div class="row"><div class="stars" aria-label="'+stars+' de 3 estrelas">'+st+'</div><div class="n">'+score+'<small>/100</small></div></div><p>'+msg+'</p>'+
-   '<div class="pen">Cores certinhas: '+okN+' de '+rows.length+(pen?' · ajudas: -'+pen:'')+' · ⭐ '+t+' pts'+(np?' · 🎁 faltam '+(np.pts-t):'')+'</div></div>'+
+   '<div class="pen">Cores certinhas: '+okN+' de '+rows.length+(pen?' · ajudas: -'+pen:'')+' · ⭐ '+t+' pts'+(np?' · 🎁 faltam '+(np.pts-t):'')+'</div>'+
+   (peg.length?'<div class="pen">😜 Pegadinha: '+peg.join(' · ')+'</div>':'')+'</div>'+
+   (ganhou?'<div class="msg">👁 Bônus: +1 visualização extra!</div>':'')+
    (last?'':'<div class="msg hot">🔓 Fase '+(S.lv+2)+' liberada!</div>')+
-   '<button class="go" id="nx" type="button">'+(last?'Voltar para a fase 1':'Ir para a fase '+(S.lv+2)+' ▶')+'</button>'+
+   '<button class="go" id="nx" type="button">'+(last?'Subir para o nível '+(EX.nivel+1)+' ▶':'Ir para a fase '+(S.lv+2)+' ▶')+'</button>'+
    '<button class="go alt" id="rp" type="button">🔄 Outro desenho desta fase</button></div>';
-  $('#nx').onclick=function(){startLevel(last?0:S.lv+1)};
+  $('#nx').onclick=function(){if(last){EX.nivel++;saveEx()}startLevel(last?0:S.lv+1)};
   $('#rp').onclick=function(){startLevel(S.lv,S.v?0:1)};
 }
 
 /* app: trava o arrastar da tela e guarda tudo para funcionar offline */
 document.addEventListener('touchmove',function(e){if(!e.target.closest('.sheet .card'))e.preventDefault()},{passive:false});
 document.addEventListener('gesturestart',function(e){e.preventDefault()});
+/* reinicia sozinho quando sai versão nova (só se não houver quadro no meio). Subir VERSAO a cada publicação. */
+var VERSAO='2026-12-15.5';
+function procuraNova(){
+  fetch('index.html',{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){
+    var m=/var VERSAO='([^']+)'/.exec(t);
+    if(m&&m[1]!==VERSAO&&!Object.keys(S.paint).length)location.reload();
+  }).catch(function(){});
+}
+document.addEventListener('visibilitychange',function(){if(!document.hidden)procuraNova()});
+setTimeout(procuraNova,4000);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
 (function(){var i=0;while(i<LEVELS.length-1&&BEST[i]!==undefined)i++;startLevel(i)})();
 </script>
