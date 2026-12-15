@@ -118,8 +118,8 @@ input{-webkit-user-select:text;user-select:text;font:700 18px var(--body);color:
   <div id="mesa">
     <canvas id="cv"></canvas>
     <div class="top">
-      <div class="g"><button class="chip" id="volta" type="button" aria-label="Voltar ao início">‹</button>
-        <button class="chip" id="ver-tudo" type="button" aria-label="Ver o desenho inteiro">⤢</button></div>
+      <div class="g"><button class="chip" id="volta" type="button" aria-label="Voltar ao início">🏠</button>
+        <button class="chip" id="ver-tudo" type="button" aria-label="Ver o desenho inteiro" hidden>🔍−</button></div>
       <button class="chip" id="tempo" type="button" aria-label="Pausar">❚❚ 0:00</button>
       <div class="g"><button class="chip" id="bb" type="button" aria-label="Usar bônus">🎁 0</button>
         <div class="chip" id="pts">0</div></div>
@@ -133,7 +133,7 @@ input{-webkit-user-select:text;user-select:text;font:700 18px var(--body);color:
 
 <script>
 'use strict';
-var VERSAO='2026-12-15.15';
+var VERSAO='2026-12-15.16';
 /* ---------- registro do que acontece, para achar bug (fica só neste celular até enviar) ---------- */
 var LOG=(function(){try{return JSON.parse(localStorage.getItem('pv2log'))||[]}catch(e){return []}})(),logT=0;
 function salvaLog(){clearTimeout(logT);logT=0;try{localStorage.setItem('pv2log',JSON.stringify(LOG))}catch(e){LOG=LOG.slice(-500)}}
@@ -168,7 +168,7 @@ function gravar(){try{localStorage.setItem('pv2',JSON.stringify(SAVE))}catch(e){
 /* ---------- regras de tempo e pontos ---------- */
 var SEG=[3.5,3.2,3.0,2.8,2.7,2.6];
 var NIVEIS=['Fácil','Fácil','Médio','Médio','Difícil','Difícil'],TEMPO_BONUS=30;           // segundos por parte, por fase
-var OURO_BONUS=15, COR_BONUS=5, SEQ_BONUS=3, CASTIGO_PTS=200;
+var OURO_BONUS=15, COR_BONUS=5, SEQ_BONUS=3, CASTIGO_PTS=200, PERDE_A_CADA=30;
 function tempoDa(i){return Math.round(FASES[i].partes.length*SEG[i]*Math.pow(.88,SAVE.volta))}
 
 var G=null;            // partida em andamento
@@ -341,7 +341,7 @@ function abrir(i){
   gravar();
   $('#home').hidden=true;$('#jogo').hidden=false;
   paleta();ajusta(true);hud();
-  dialogo('<h2>'+F.nome+'</h2><p>Escolha um número e toque só nas partes quadriculadas, que têm o mesmo número.<br>✨ parte dourada: +'+OURO_BONUS+'s e 1 🎁 bônus<br>Terminar uma cor: +'+COR_BONUS+'s<br>10 acertos seguidos: +'+SEQ_BONUS+'s<br>⏰ Se o tempo acabar: castigo de −'+CASTIGO_PTS+' pontos, −1 🎁 e uma estrela a menos.<br>O desenho colorido só aparece no final!</p><div class="big">'+fmt(J.t)+'</div>',
+  dialogo('<h2>'+F.nome+'</h2><p>Escolha um número e toque só nas partes quadriculadas, que têm o mesmo número.<br>✨ parte dourada: +'+OURO_BONUS+'s e 1 🎁 bônus<br>Terminar uma cor: +'+COR_BONUS+'s<br>10 acertos seguidos: +'+SEQ_BONUS+'s<br>⏰ Se o tempo acabar: −'+CASTIGO_PTS+' pontos, uma estrela a menos e −1 🎁 a cada '+PERDE_A_CADA+'s até terminar.<br>O desenho colorido só aparece no final!</p><div class="big">'+fmt(J.t)+'</div>',
     [['▶ '+(J.pint.length?'Continuar':'Começar'),function(){G.rodando=true;G.ultimo=performance.now()}],['Voltar',inicio,1]]);
 }
 function paleta(){
@@ -428,7 +428,7 @@ function venceu(){
   G.rodando=false;
   log({ev:'terminou',desenho:G.F.nome,sobra:sobra});
   var ajuste=noTempo?sobra*20:0,pts=Math.max(100,J.pts+ajuste);
-  var est=noTempo?3:J.atrasos>1?1:2;
+  var est=noTempo?3:J.perdidos>=2?1:2;
   var guarda=noTempo?Math.min(60,15+Math.round(sobra*.3)):0;
   var premio=noTempo?(sobra>=J.base*.25?2:1):0;SAVE.bonus+=premio;
   var antes=SAVE.rec[i],recorde=antes&&pts>antes.pts;
@@ -487,7 +487,7 @@ function alturaTopo(){var t=$('#jogo .top');return ver||!t.offsetHeight?10:t.off
 function encaixa(){
   var w=mesa.clientWidth,h=mesa.clientHeight,topo=alturaTopo();
   var s=Math.min(w/W,(h-topo)/H);
-  view.min=s*.9;view.max=s*26;view.s=s;view.x=(w-W*s)/2;view.y=topo+(h-topo-H*s)/2;sujo=true;
+  view.base=s;view.min=s*.9;view.max=s*26;view.s=s;view.x=(w-W*s)/2;view.y=topo+(h-topo-H*s)/2;sujo=true;
 }
 function ajusta(tudo){
   dpr=Math.min(2,window.devicePixelRatio||1); // 2x: nítido e zoom sem engasgo
@@ -507,6 +507,7 @@ var xadrez=(function(){
   return cx.createPattern(c,'repeat');
 })();
 function desenha(){
+  $('#ver-tudo').hidden=!(view.s>view.base*1.15); // só aparece com zoom
   var F=G.F,s=view.s,J=G.J,w=mesa.clientWidth,h=mesa.clientHeight;
   cx.setTransform(1,0,0,1,0,0);cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);
   cx.setTransform(dpr*s,0,0,dpr*s,dpr*view.x,dpr*view.y);
@@ -588,12 +589,21 @@ $('#ver-tudo').onclick=function(){
   var topo=alturaTopo(),w=mesa.clientWidth,h=mesa.clientHeight-topo,s=Math.min(w/W,h/H);
   voaPara(W/2,H/2-topo/2/s,s);
 };
+function tiraPresente(){if(!SAVE.bonus)return 0;SAVE.bonus--;return 1}
 function castigo(){
-  var J=G.J,perde=Math.min(1,SAVE.bonus),extra=Math.round(J.base*.35);
-  G.rodando=false;SAVE.bonus-=perde;J.pts=Math.max(0,J.pts-CASTIGO_PTS);J.atrasos=(J.atrasos||0)+1;J.seq=0;J.t=extra;
-  log({ev:'castigo',desenho:G.F.nome,vez:J.atrasos,feitas:G.feitas.size});gravar();hud();
-  dialogo('<h2>⏰ Tempo esgotado!</h2><p>Castigo: −'+CASTIGO_PTS+' pontos'+(perde?', −1 🎁':'')+' e uma estrela a menos.<br>Seu desenho fica esperando você terminar.</p><div class="big">+'+fmt(extra)+'</div>',
-    [['▶ Continuar',function(){G.rodando=true;G.ultimo=performance.now()}],['Início',inicio,1]]);
+  var J=G.J,perde=tiraPresente();
+  G.rodando=false;J.pts=Math.max(0,J.pts-CASTIGO_PTS);J.atrasos=1;J.perdidos=Math.floor(Math.max(0,-J.t)/PERDE_A_CADA);J.seq=0;
+  log({ev:'castigo',desenho:G.F.nome,feitas:G.feitas.size});gravar();hud();
+  dialogo('<h2>⏰ Tempo esgotado!</h2><p>−'+CASTIGO_PTS+' pontos'+(perde?' e −1 🎁':'')+'.<br>Agora você perde 1 🎁 a cada '+PERDE_A_CADA+' segundos até terminar.</p>',
+    [['▶ Correr e terminar',function(){G.rodando=true;G.ultimo=performance.now()}],['Início',inicio,1]]);
+}
+/* depois do tempo, os presentes vão indo embora */
+function atraso(){
+  var J=G.J,n=Math.floor(-J.t/PERDE_A_CADA);
+  if(n<=(J.perdidos||0))return;
+  J.perdidos=n;
+  if(tiraPresente()){aviso('−1 🎁 Corre!');log({ev:'perdeu presente',tem:SAVE.bonus});if(navigator.vibrate)navigator.vibrate(60)}
+  hud();gravar();
 }
 function quadro(agora){
   if(G){
@@ -602,7 +612,7 @@ function quadro(agora){
       var antes=Math.ceil(G.J.t);
       G.J.t-=Math.min(.5,(agora-G.ultimo)/1000);G.ultimo=agora;
       if(Math.ceil(G.J.t)!==antes){hud();if(antes%5===0)gravar()}
-      if(G.J.t<=0)castigo();
+      if(G.J.t<=0){if(G.J.atrasos)atraso();else castigo()}
     }
     avancaReplay(agora);
     if(sujo){sujo=false;desenha()}
