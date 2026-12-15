@@ -144,7 +144,7 @@ input{-webkit-user-select:text;user-select:text;font:700 18px var(--body);color:
 
 <script>
 'use strict';
-var VERSAO='2026-12-15.18';
+var VERSAO='2026-12-15.19';
 /* ---------- registro do que acontece, para achar bug (fica só neste celular até enviar) ---------- */
 var LOG=(function(){try{return JSON.parse(localStorage.getItem('pv2log'))||[]}catch(e){return []}})(),logT=0;
 function salvaLog(){clearTimeout(logT);logT=0;try{localStorage.setItem('pv2log',JSON.stringify(LOG))}catch(e){LOG=LOG.slice(-500)}}
@@ -189,23 +189,9 @@ var view={s:1,x:0,y:0,min:1,max:10},dpr=1,sujo=true;
 function fmt(t){var menos=t<0;t=Math.abs(menos?Math.floor(t):Math.ceil(t));return (menos?'-':'')+Math.floor(t/60)+':'+('0'+t%60).slice(-2)}
 function hash(s){var h=2166136261;for(var i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return (h>>>0).toString(36)}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
-function nomeDela(){return SAVE.conta?SAVE.conta.nome:'Vânia'}
+function nomeDela(){return 'Vânia'}
 function escuro(hex){var n=parseInt(hex.slice(1),16);return (n>>16)*.299+((n>>8)&255)*.587+(n&255)*.114<150}
 
-/* ---------- conta (pedida uma única vez neste celular) ---------- */
-function entrar(){
-  if(SAVE.conta)return inicio();
-  $('#cx').innerHTML='<h2>Bem-vinda! 🎨</h2><p>Crie seu login. Só pede desta vez.</p><input id="ln" placeholder="Seu nome" autocomplete="username" maxlength="20"><input id="ls" type="password" placeholder="Crie uma senha" autocomplete="new-password" maxlength="30"><p id="le"></p><button type="button" class="go" id="lo">Entrar</button><button type="button" class="go alt" id="lt">📥 Trazer meu jogo do navegador</button>';
-  $('#veu').hidden=false;$('#veu').classList.remove('baixo');
-  $('#lt').onclick=trazer;
-  $('#lo').onclick=function(){
-    var n=$('#ln').value.trim(),s=$('#ls').value;
-    if(!n||s.length<4){$('#le').textContent='Escreva o nome e uma senha com 4 letras ou mais.';return}
-    SAVE.conta={nome:n,senha:hash(s)};gravar();
-    if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
-    inicio();
-  };
-}
 /* o app instalado no iPhone guarda separado do navegador: leva o jogo por cópia e cola */
 var INSTALADO=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 function levar(){
@@ -216,7 +202,7 @@ function levar(){
 }
 function recebe(txt){
   var d=null;try{if(txt&&txt.indexOf('PV1:')===0)d=JSON.parse(txt.slice(4))}catch(e){}
-  if(!d||!d.conta||!d.galeria){window.alert('Não achei o seu jogo. No navegador, toque primeiro em "Levar meu jogo".');return}
+  if(!d||!d.jogo||!d.galeria){window.alert('Não achei o seu jogo. No navegador, toque primeiro em "Levar meu jogo".');return}
   SAVE=d;gravar();location.reload();
 }
 function trazer(){
@@ -249,7 +235,7 @@ function inicio(){
   $('#resumo').textContent='Oi, '+nomeDela()+'!'+(SAVE.volta?' Rodada '+(SAVE.volta+1):'')+(SAVE.guardado?' ⏱ +'+SAVE.guardado+'s para o próximo desenho':'');
   $('#nivel').innerHTML='⭐ Nível '+n+' · '+total+' pontos · 🎁 '+SAVE.bonus+'<i><b style="width:'+Math.round((total-de)/(ate-de)*100)+'%"></b></i>';
   var novo=!SAVE.galeria.length&&!Object.keys(SAVE.jogo).length;
-  $('#levar').hidden=INSTALADO||novo;$('#trazer').hidden=!(INSTALADO&&novo);
+  $('#levar').hidden=INSTALADO||novo;$('#trazer').hidden=!(INSTALADO&&!SAVE.galeria.length); // some depois do 1º quadro pronto
   [0,1].forEach(function(k){$('#a'+k).setAttribute('aria-current',String(k===aba))});
   $('#cards').textContent='';
   if(aba===0)FASES.forEach(function(F,i){
@@ -710,7 +696,7 @@ document.addEventListener('visibilitychange',function(){if(!document.hidden)proc
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
 requestAnimationFrame(quadro);
 log({ev:'app aberto',versao:VERSAO,tela:[innerWidth,innerHeight]});
-entrar();
+inicio();
 </script>
 </body>
 </html>
