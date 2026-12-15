@@ -118,7 +118,7 @@ input{-webkit-user-select:text;user-select:text;font:700 18px var(--body);color:
 
 <script>
 'use strict';
-var VERSAO='2026-12-15.10';
+var VERSAO='2026-12-15.10',BUILD=11;
 /* ---------- registro do que acontece, para achar bug (fica só neste celular até enviar) ---------- */
 var LOG=(function(){try{return JSON.parse(localStorage.getItem('pv2log'))||[]}catch(e){return []}})(),logT=0;
 function salvaLog(){clearTimeout(logT);logT=0;try{localStorage.setItem('pv2log',JSON.stringify(LOG))}catch(e){LOG=LOG.slice(-500)}}
@@ -151,9 +151,9 @@ if(SAVE.bonus===undefined)SAVE.bonus=2;
 function gravar(){try{localStorage.setItem('pv2',JSON.stringify(SAVE))}catch(e){}}
 
 /* ---------- regras de tempo e pontos ---------- */
-var SEG=[3.0,2.6,2.4,2.2,2.0,1.9];
+var SEG=[3.5,3.2,3.0,2.8,2.7,2.6];
 var NIVEIS=['Fácil','Fácil','Médio','Médio','Difícil','Difícil'],TEMPO_BONUS=30;           // segundos por parte, por fase
-var OURO_BONUS=15, COR_BONUS=5, SEQ_BONUS=3;
+var OURO_BONUS=15, COR_BONUS=5, SEQ_BONUS=3, CASTIGO_PTS=200;
 function tempoDa(i){return Math.round(FASES[i].partes.length*SEG[i]*Math.pow(.88,SAVE.volta))}
 
 var G=null;            // partida em andamento
@@ -207,9 +207,9 @@ function inicio(){
   [0,1].forEach(function(k){$('#a'+k).setAttribute('aria-current',String(k===aba))});
   $('#cards').textContent='';
   if(aba===0)FASES.forEach(function(F,i){
-    var r=SAVE.rec[i],j=SAVE.jogo[i],travado=i>SAVE.aberta;
-    cartao((travado?'🔒 ':'')+F.nome,j?'▶ Continuar · '+fmt(j.t):r?NIVEIS[i]+' · '+'★★★'.slice(0,r.est):NIVEIS[i]+' · '+F.partes.length+' partes · '+fmt(tempoDa(i)),
-      function(c){pinturaEm(c,i,j?j.pint:[],true)},function(){abrir(i)},travado);
+    var r=SAVE.rec[i],j=SAVE.jogo[i],travado=i>SAVE.aberta,pronto=r&&!j;
+    cartao((travado?'🔒 ':'')+F.nome,j?'▶ '+Math.floor(j.pint.length/F.partes.length*100)+'% · falta terminar':pronto?'✅ 100% '+'★★★'.slice(0,r.est):NIVEIS[i]+' · '+F.partes.length+' partes · '+fmt(tempoDa(i)),
+      function(c){pinturaEm(c,i,j?j.pint:pronto?todas(i):[],!pronto)},function(){if(pronto)mostraPronto(i);else abrir(i)},travado);
   });
   else if(!SAVE.galeria.length)$('#cards').innerHTML='<p class="vazio">Sua galeria está esperando o primeiro quadro. 🖼</p>';
   else SAVE.galeria.slice().reverse().forEach(function(q){
@@ -221,6 +221,16 @@ function inicio(){
       });
     });
   });
+}
+function todas(i){return FASES[i].partes.map(function(_,k){return k})}
+/* desenho já terminado: mostra pintado, só recomeça se ela pedir */
+function mostraPronto(i){
+  var q=SAVE.galeria.filter(function(g){return g.f===i}).pop(),ordem=q?q.ordem:todas(i);
+  function cartaoPronto(){
+    dialogo('<h2>'+FASES[i].nome+'</h2>'+estrelas(SAVE.rec[i].est)+'<p>Terminado 100% · melhor: '+SAVE.rec[i].pts+' pontos</p>',
+      [['Voltar',inicio],['▶ Ver ela pintando',function(){replay(i,ordem,cartaoPronto)},1],['🎨 Pintar de novo',function(){abrir(i)},1]],true);
+  }
+  replay(i,ordem,cartaoPronto);fimReplay();
 }
 [0,1].forEach(function(k){$('#a'+k).onclick=function(){aba=k;inicio()}});
 
@@ -313,7 +323,7 @@ function abrir(i){
   gravar();
   $('#home').hidden=true;$('#jogo').hidden=false;
   paleta();ajusta(true);hud();
-  dialogo('<h2>'+F.nome+'</h2><p>Escolha um número e toque só nas partes quadriculadas, que têm o mesmo número.<br>✨ parte dourada: +'+OURO_BONUS+'s e 1 🎁 bônus<br>Terminar uma cor: +'+COR_BONUS+'s<br>10 acertos seguidos: +'+SEQ_BONUS+'s<br>Se o tempo acabar pode continuar, mas perde estrelas.<br>O desenho colorido só aparece no final!</p><div class="big">'+fmt(J.t)+'</div>',
+  dialogo('<h2>'+F.nome+'</h2><p>Escolha um número e toque só nas partes quadriculadas, que têm o mesmo número.<br>✨ parte dourada: +'+OURO_BONUS+'s e 1 🎁 bônus<br>Terminar uma cor: +'+COR_BONUS+'s<br>10 acertos seguidos: +'+SEQ_BONUS+'s<br>⏰ Se o tempo acabar: castigo de −'+CASTIGO_PTS+' pontos, −1 🎁 e uma estrela a menos.<br>O desenho colorido só aparece no final!</p><div class="big">'+fmt(J.t)+'</div>',
     [['▶ '+(J.pint.length?'Continuar':'Começar'),function(){G.rodando=true;G.ultimo=performance.now()}],['Voltar',inicio,1]]);
 }
 function paleta(){
@@ -388,11 +398,11 @@ function pinta(k,x,y){
   else gravar();
 }
 function venceu(){
-  var J=G.J,i=G.i,sobra=Math.round(J.t),noTempo=J.t>=0;
+  var J=G.J,i=G.i,sobra=Math.round(J.t),noTempo=!J.atrasos&&J.t>=0;
   G.rodando=false;
   log({ev:'terminou',desenho:G.F.nome,sobra:sobra});
-  var ajuste=noTempo?sobra*20:sobra*5,pts=Math.max(100,J.pts+ajuste);
-  var est=noTempo?3:-J.t<=J.base*.25?2:1;
+  var ajuste=noTempo?sobra*20:0,pts=Math.max(100,J.pts+ajuste);
+  var est=noTempo?3:J.atrasos>1?1:2;
   var guarda=noTempo?Math.min(60,15+Math.round(sobra*.3)):0;
   var premio=noTempo?(sobra>=J.base*.25?2:1):0;SAVE.bonus+=premio;
   var antes=SAVE.rec[i],recorde=antes&&pts>antes.pts;
@@ -410,7 +420,7 @@ function venceu(){
     botoes.push(['▶ Ver de novo',function(){replay(i,quadroNovo.ordem,resultado)},1]);
     botoes.push(['🖼 Minha galeria',function(){aba=1;inicio()},1]);
     dialogo('<h2>'+(recorde?'Novo recorde!':'Lindo, '+esc(nomeDela())+'!')+'</h2>'+estrelas(est)+'<div class="big">'+pts+'</div><p>'+
-      (noTempo?'Sobraram '+fmt(sobra)+' = +'+ajuste+' pontos<br>⏱ +'+guarda+'s para o próximo desenho':'Passou '+fmt(-sobra)+' do tempo = '+ajuste+' pontos')+
+      (noTempo?'Sobraram '+fmt(sobra)+' = +'+ajuste+' pontos<br>⏱ +'+guarda+'s para o próximo desenho':'Terminou depois do tempo esgotar, sem pontos extras')+
       (premio?' · 🎁 +'+premio+' bônus':'')+'</p>',botoes,true);
   }
   aviso('Pronto! Olha só…');
@@ -433,7 +443,7 @@ function relatorio(){
     F.partes.forEach(function(p,k){if(!feitas.has(k))falta.push([k,p.c+1,p.lab[0].x,p.lab[0].y,p.lab[0].r])});
     return {desenho:F.nome,feitas:feitas.size,total:F.partes.length,tempo:Math.round(SAVE.jogo[i].t),falta:falta};
   });
-  return JSON.stringify({app:'pinta-vania',versao:VERSAO,gerado:new Date().toISOString(),aparelho:navigator.userAgent,
+  return JSON.stringify({app:'pinta-vania',versao:VERSAO+' b'+BUILD,gerado:new Date().toISOString(),aparelho:navigator.userAgent,
     tela:[innerWidth,innerHeight,devicePixelRatio],jogos:jogos,log:LOG});
 }
 function enviaRelatorio(){
@@ -552,6 +562,13 @@ $('#ver-tudo').onclick=function(){
   var topo=alturaTopo(),w=mesa.clientWidth,h=mesa.clientHeight-topo,s=Math.min(w/W,h/H);
   voaPara(W/2,H/2-topo/2/s,s);
 };
+function castigo(){
+  var J=G.J,perde=Math.min(1,SAVE.bonus),extra=Math.round(J.base*.35);
+  G.rodando=false;SAVE.bonus-=perde;J.pts=Math.max(0,J.pts-CASTIGO_PTS);J.atrasos=(J.atrasos||0)+1;J.seq=0;J.t=extra;
+  log({ev:'castigo',desenho:G.F.nome,vez:J.atrasos,feitas:G.feitas.size});gravar();hud();
+  dialogo('<h2>⏰ Tempo esgotado!</h2><p>Castigo: −'+CASTIGO_PTS+' pontos'+(perde?', −1 🎁':'')+' e uma estrela a menos.<br>Seu desenho fica esperando você terminar.</p><div class="big">+'+fmt(extra)+'</div>',
+    [['▶ Continuar',function(){G.rodando=true;G.ultimo=performance.now()}],['Início',inicio,1]]);
+}
 function quadro(agora){
   if(G){
     voar(agora);if(G.achar!==undefined&&G.achar!==null)sujo=true;
@@ -559,7 +576,7 @@ function quadro(agora){
       var antes=Math.ceil(G.J.t);
       G.J.t-=Math.min(.5,(agora-G.ultimo)/1000);G.ultimo=agora;
       if(Math.ceil(G.J.t)!==antes){hud();if(antes%5===0)gravar()}
-      if(antes===1&&G.J.t<=0)aviso('Tempo esgotado, pode continuar!');
+      if(G.J.t<=0)castigo();
     }
     avancaReplay(agora);
     if(sujo){sujo=false;desenha()}
@@ -610,16 +627,8 @@ document.addEventListener('visibilitychange',function(){
   if(document.hidden){
     dedos.clear();
     if(G){gravar();if(G.rodando){G.rodando=false;dialogo('<h2>Pausado</h2>',[['▶ Continuar',function(){G.rodando=true;G.ultimo=performance.now()}],['Início',inicio,1]])}}
-  }else procuraNova();
+  }
 });
-/* reinicia sozinho quando sai versão nova (só fora da partida) */
-function procuraNova(){
-  fetch('index.html',{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){
-    var m=/var VERSAO='([^']+)'/.exec(t);
-    if(m&&m[1]!==VERSAO&&!G)location.reload();
-  }).catch(function(){});
-}
-setTimeout(procuraNova,4000);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
 requestAnimationFrame(quadro);
 log({ev:'app aberto',versao:VERSAO,tela:[innerWidth,innerHeight]});
