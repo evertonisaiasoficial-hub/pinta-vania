@@ -76,9 +76,18 @@ input{-webkit-user-select:text;user-select:text;font:700 18px var(--body);color:
 .vazio{grid-column:1/-1;text-align:center;color:var(--muted);font-weight:700;padding:30px 10px}
 #tempo.estourou{color:#fff;background:#96183a;border-color:#96183a}
 #pular{position:absolute;right:12px;bottom:12px}
-.ver #volta,.ver #tempo,.ver #pts,.ver .lado{visibility:hidden}
-.lado{position:absolute;right:10px;bottom:10px;display:flex;flex-direction:column;gap:10px}
-.lado .chip{height:52px;min-width:52px}
+.ver .top,.ver #barra{display:none}
+.g{display:flex;gap:6px}.g .chip{padding:0 10px}
+#pular{bottom:calc(var(--sb) + 12px)}
+.veu.baixo{background:none;align-items:flex-end;padding:0 10px calc(var(--sb) + 10px)}
+.veu.baixo .cx{max-width:420px;padding:12px 14px;gap:6px;border:2px solid var(--line);box-shadow:0 8px 30px rgba(40,10,70,.22);animation:entra .5s cubic-bezier(.2,1.3,.4,1)}
+.baixo h2{font-size:1.35rem}.baixo .est{font-size:2rem;line-height:1.1}.baixo .big{font-size:1.9rem;line-height:1}
+.baixo p{font-size:.85rem;line-height:1.3}.baixo .go{padding:11px;font-size:1.05rem}
+.lin{display:flex;gap:8px}.lin .go{flex:1;font-size:.9rem}
+.baixo .est b{display:inline-block;font-weight:400;animation:estrela .6s cubic-bezier(.2,1.6,.4,1) backwards}
+.baixo .est b:nth-child(2){animation-delay:.25s}.baixo .est b:nth-child(3){animation-delay:.5s}
+@keyframes entra{from{transform:translateY(110%)}}
+@keyframes estrela{from{transform:scale(0) rotate(-180deg);opacity:0}}
 </style>
 </head>
 <body>
@@ -94,15 +103,13 @@ input{-webkit-user-select:text;user-select:text;font:700 18px var(--body);color:
   <div id="mesa">
     <canvas id="cv"></canvas>
     <div class="top">
-      <button class="chip" id="volta" type="button" aria-label="Voltar ao início">‹</button>
+      <div class="g"><button class="chip" id="volta" type="button" aria-label="Voltar ao início">‹</button>
+        <button class="chip" id="ver-tudo" type="button" aria-label="Ver o desenho inteiro">⤢</button></div>
       <div class="chip" id="tempo">0:00</div>
-      <div class="chip" id="pts">0</div>
+      <div class="g"><button class="chip" id="bb" type="button" aria-label="Usar bônus">🎁 0</button>
+        <div class="chip" id="pts">0</div></div>
     </div>
     <div id="aviso"></div>
-    <div class="lado">
-      <button class="chip" id="bb" type="button" aria-label="Usar bônus">🎁 0</button>
-      <button class="chip" id="ver-tudo" type="button" aria-label="Ver o desenho inteiro">⤢</button>
-    </div>
     <button class="chip" id="pular" type="button" hidden>Pular ⏭</button>
   </div>
   <div id="barra"><div id="cores"></div></div>
@@ -111,7 +118,7 @@ input{-webkit-user-select:text;user-select:text;font:700 18px var(--body);color:
 
 <script>
 'use strict';
-var VERSAO='2026-12-15.9';
+var VERSAO='2026-12-15.10';
 /* ---------- registro do que acontece, para achar bug (fica só neste celular até enviar) ---------- */
 var LOG=(function(){try{return JSON.parse(localStorage.getItem('pv2log'))||[]}catch(e){return []}})(),logT=0;
 function salvaLog(){clearTimeout(logT);logT=0;try{localStorage.setItem('pv2log',JSON.stringify(LOG))}catch(e){LOG=LOG.slice(-500)}}
@@ -209,8 +216,8 @@ function inicio(){
     var F=FASES[q.f];
     cartao(F.nome,'★★★'.slice(0,q.est)+' · '+q.pts+' · '+q.data,function(c){pinturaEm(c,q.f,q.ordem,false)},function(){
       replay(q.f,q.ordem,function(){
-        dialogo('<h2>'+F.nome+'</h2><div class="est">'+'★★★'.slice(0,q.est)+'</div><p>'+q.pts+' pontos · '+q.data+'</p>',
-          [['▶ Ver de novo',function(){replay(q.f,q.ordem,inicio)}],['Voltar para a galeria',inicio,1]]);
+        dialogo('<h2>'+F.nome+'</h2>'+estrelas(q.est)+'<p>'+q.pts+' pontos · '+q.data+'</p>',
+          [['▶ Ver de novo',function(){replay(q.f,q.ordem,inicio)}],['Voltar para a galeria',inicio,1]],true);
       });
     });
   });
@@ -228,26 +235,64 @@ function replay(i,ordem,depois){
     box.insertAdjacentHTML('beforeend','<button type="button" data-c="'+c+'" aria-pressed="false" style="--p:0deg"><span style="background:'+hex+';color:'+(escuro(hex)?'#fff':'#2b1a3a')+'">'+(c+1)+'</span></button>');
   });
   ajusta(true);
-  ver={ordem:ordem,n:0,inicio:performance.now()+600,dura:Math.min(14000,Math.max(6000,ordem.length*55)),ponto:null,depois:depois};
+  $('#aviso').textContent='';
+  ver={ordem:ordem,n:0,inicio:performance.now()+600,dura:Math.min(12000,Math.max(5000,ordem.length*50)),ponto:null,pincel:null,quando:{},brilhos:[],depois:depois};
 }
 function avancaReplay(agora){
-  if(!ver||ver.fim)return;
+  if(!ver)return;
+  sujo=sujo||!ver.fim||agora-ver.fimT<4500;
+  if(ver.fim)return;
   var alvo=Math.max(0,Math.min(ver.ordem.length,Math.floor((agora-ver.inicio)/ver.dura*ver.ordem.length)));
   while(ver.n<alvo){
     var k=ver.ordem[ver.n++],p=G.F.partes[k];G.feitas.add(k);
-    if(p.c!==G.cor){
-      escolhe(p.c);
-      var b=$('#cores button[data-c="'+p.c+'"]');if(b)$('#cores').scrollLeft=b.offsetLeft-$('#cores').clientWidth/2+29;
-    }
-    ver.ponto=p.lab[0];sujo=true;
+    ver.quando[k]=agora;ver.ponto=p.lab[0];
+    if(ver.n%3===0)ver.brilhos.push({x:p.lab[0].x,y:p.lab[0].y,t:agora});
   }
+  if(ver.brilhos.length>14)ver.brilhos.splice(0,ver.brilhos.length-14);
   if(ver.n>=ver.ordem.length)fimReplay();
 }
 function fimReplay(){
-  var v=ver;if(!v||v.fim)return;v.fim=true;v.ponto=null;
+  var v=ver;if(!v||v.fim)return;v.fim=true;v.fimT=performance.now();v.ponto=null;v.quando={};v.brilhos=[];
   v.ordem.forEach(function(k){G.feitas.add(k)});
-  $('#pular').hidden=true;encaixa();
-  setTimeout(function(){if(ver===v)v.depois()},2600);
+  var w=mesa.clientWidth,h=mesa.clientHeight;v.festa=[];
+  for(var i=0;i<130;i++){var lado=i%2;v.festa.push({x:lado?w+10:-10,y:h*(.45+Math.random()*.4),vx:(lado?-1:1)*(40+Math.random()*w*.8),vy:-(h*.3+Math.random()*h*.7),
+    c:['#e0245e','#f9b200','#46a548','#3d86e0','#8a3ffc','#f77f1f'][i%6],g:Math.random()*7,l:6+Math.random()*7})}
+  if(navigator.vibrate)navigator.vibrate([40,60,40]);
+  $('#pular').hidden=true;enquadra(0);
+  setTimeout(function(){if(ver===v)v.depois()},2400);
+}
+/* desenho inteiro na tela, deixando livre o que o cartão de baixo ocupa */
+function enquadra(baixo){
+  var w=mesa.clientWidth,h=mesa.clientHeight,t=14,s=Math.min((w-20)/W,(h-baixo-t-14)/H);
+  voo={t:performance.now(),de:{s:view.s,x:view.x,y:view.y},para:{s:s,x:(w-W*s)/2,y:t+(h-baixo-t-14-H*s)/2}};
+}
+/* efeitos do clipe e da comemoração, por cima do desenho */
+function efeitos(agora){
+  var s=view.s;
+  cx.setTransform(dpr,0,0,dpr,0,0);
+  ver.brilhos.forEach(function(b){
+    var f=(agora-b.t)/600;if(f>=1)return;
+    var px=b.x*s+view.x,py=b.y*s+view.y;
+    cx.strokeStyle='rgba(255,255,255,'+(1-f)+')';cx.lineWidth=3;cx.beginPath();
+    for(var i=0;i<6;i++){var a=i*Math.PI/3+f;cx.moveTo(px+Math.cos(a)*(6+f*16),py+Math.sin(a)*(6+f*16));cx.lineTo(px+Math.cos(a)*(12+f*26),py+Math.sin(a)*(12+f*26))}
+    cx.stroke();
+  });
+  if(ver.ponto){
+    var x=ver.ponto.x*s+view.x,y=ver.ponto.y*s+view.y,q=ver.pincel||{x:x,y:y};
+    q.x+=(x-q.x)*.3;q.y+=(y-q.y)*.3;ver.pincel=q;
+    cx.font='34px sans-serif';cx.textAlign='left';cx.textBaseline='alphabetic';cx.fillText('🖌️',q.x-4,q.y+4);
+  }
+  if(!ver.fim)return;
+  var t=(agora-ver.fimT)/1000,x0=view.x,y0=view.y,lw=W*s,lh=H*s;
+  if(t>.4&&t<1.8){ // um reflexo de luz passando pelo quadro
+    var c=x0-lw*.6+(t-.4)/1.4*lw*2.2,g=cx.createLinearGradient(c-70,y0,c+70,y0+90);
+    g.addColorStop(0,'rgba(255,255,255,0)');g.addColorStop(.5,'rgba(255,255,255,.55)');g.addColorStop(1,'rgba(255,255,255,0)');
+    cx.fillStyle=g;cx.fillRect(x0,y0,lw,lh);
+  }
+  if(t<4)ver.festa.forEach(function(p){
+    var px=p.x+p.vx*t*.8,py=p.y+p.vy*t+mesa.clientHeight*.45*t*t;
+    cx.save();cx.translate(px,py);cx.rotate(p.g+t*5);cx.fillStyle=p.c;cx.globalAlpha=Math.min(1,4-t);cx.fillRect(-p.l/2,-p.l/4,p.l,p.l/2*Math.abs(Math.cos(t*6+p.g))+1);cx.restore();
+  });
 }
 $('#pular').onclick=fimReplay;
 
@@ -261,6 +306,7 @@ function novaPartida(i){
 }
 function abrir(i){
   var F=FASES[i];
+  ver=null;voo=null;$('#jogo').classList.remove('ver');$('#pular').hidden=true;$('#aviso').textContent='';
   log({ev:'abriu',desenho:F.nome});
   var J=SAVE.jogo[i]||(SAVE.jogo[i]=novaPartida(i));
   G={i:i,F:F,J:J,feitas:new Set(J.pint),cor:-1,rodando:false,ultimo:0,ult:0};
@@ -363,21 +409,24 @@ function venceu(){
     else botoes.push(['Próximo desenho ▶',function(){abrir(i+1)}]);
     botoes.push(['▶ Ver de novo',function(){replay(i,quadroNovo.ordem,resultado)},1]);
     botoes.push(['🖼 Minha galeria',function(){aba=1;inicio()},1]);
-    dialogo('<h2>'+(recorde?'Novo recorde!':'Lindo, '+esc(nomeDela())+'!')+'</h2><div class="est">'+'★★★'.slice(0,est)+'</div><div class="big">'+pts+'</div><p>'+
+    dialogo('<h2>'+(recorde?'Novo recorde!':'Lindo, '+esc(nomeDela())+'!')+'</h2>'+estrelas(est)+'<div class="big">'+pts+'</div><p>'+
       (noTempo?'Sobraram '+fmt(sobra)+' = +'+ajuste+' pontos<br>⏱ +'+guarda+'s para o próximo desenho':'Passou '+fmt(-sobra)+' do tempo = '+ajuste+' pontos')+
-      (premio?'<br>🎁 +'+premio+' bônus':'')+'<br>Guardado na sua galeria 🖼</p>',botoes);
+      (premio?' · 🎁 +'+premio+' bônus':'')+'</p>',botoes,true);
   }
   aviso('Pronto! Olha só…');
   setTimeout(function(){replay(i,quadroNovo.ordem,resultado)},900);
 }
-function dialogo(html,botoes){
-  var box=$('#cx');box.innerHTML=html;
+function dialogo(html,botoes,baixo){
+  var box=$('#cx'),lin=null;box.innerHTML=html;$('#veu').classList.toggle('baixo',!!baixo);
   botoes.forEach(function(b){
     var e=document.createElement('button');e.type='button';e.className='go'+(b[2]?' alt':'');e.textContent=b[0];
-    e.onclick=function(){$('#veu').hidden=true;b[1]()};box.appendChild(e);
+    e.onclick=function(){$('#veu').hidden=true;b[1]()};
+    if(baixo&&b[2]){if(!lin){lin=document.createElement('div');lin.className='lin';box.appendChild(lin)}lin.appendChild(e)}else box.appendChild(e);
   });
   $('#veu').hidden=false;
+  if(baixo)enquadra(box.offsetHeight+10);
 }
+function estrelas(n){return '<div class="est">'+'<b>★</b>'.repeat(n)+'</div>'}
 function relatorio(){
   var jogos=Object.keys(SAVE.jogo).map(function(i){
     var F=FASES[i],feitas=new Set(SAVE.jogo[i].pint),falta=[];
@@ -398,8 +447,9 @@ $('#rel').onclick=enviaRelatorio;
 $('#volta').onclick=function(){gravar();inicio()};
 
 /* ---------- desenho, zoom e arrasto ---------- */
+function alturaTopo(){var t=$('#jogo .top');return ver||!t.offsetHeight?10:t.offsetTop+t.offsetHeight+6}
 function encaixa(){
-  var w=mesa.clientWidth,h=mesa.clientHeight,topo=56;
+  var w=mesa.clientWidth,h=mesa.clientHeight,topo=alturaTopo();
   var s=Math.min(w/W,(h-topo)/H);
   view.min=s*.9;view.max=s*26;view.s=s;view.x=(w-W*s)/2;view.y=topo+(h-topo-H*s)/2;sujo=true;
 }
@@ -428,23 +478,28 @@ function desenha(){
   var fim=G.feitas.size===F.partes.length;
   var vx0=-view.x/s,vy0=-view.y/s,vx1=vx0+w/s,vy1=vy0+h/s;
   if(xadrez.setTransform)xadrez.setTransform(new DOMMatrix().scale(1/s));
+  cx.save();cx.beginPath();cx.rect(0,0,W,H);cx.clip();
+  var agora=performance.now();
   F.partes.forEach(function(p,k){
     if(p.x1<vx0||p.x0>vx1||p.y1<vy0||p.y0>vy1)return;
     var ok=G.feitas.has(k);
     cx.fillStyle=ok?F.cores[p.c]:(!ver&&p.c===G.cor?xadrez:'#fff');cx.fill(p.p);
     cx.strokeStyle=ok?(fim?F.cores[p.c]:'rgba(60,40,80,.28)'):'#8d879b';cx.stroke(p.p);
+    if(ver&&ver.quando[k]&&agora-ver.quando[k]<450){var f=1-(agora-ver.quando[k])/450;cx.fillStyle='rgba(255,255,255,'+f*.8+')';cx.fill(p.p)}
   });
-  cx.setTransform(dpr,0,0,dpr,0,0);
-  if(ver){ // no replay: sem números, só o "dedo" onde ela pintou
-    if(ver.ponto){cx.beginPath();cx.arc(ver.ponto.x*s+view.x,ver.ponto.y*s+view.y,13,0,7);cx.fillStyle='rgba(43,26,58,.35)';cx.fill();cx.lineWidth=3;cx.strokeStyle='#fff';cx.stroke()}
-    return;
+  cx.restore();
+  if(fim){ // moldura dourada no quadro pronto
+    cx.lineWidth=7/s;cx.strokeStyle='#e8a800';cx.strokeRect(0,0,W,H);cx.lineWidth=2/s;cx.strokeStyle='#fff3c4';cx.strokeRect(0,0,W,H);
   }
+  cx.setTransform(dpr,0,0,dpr,0,0);
+  if(ver){efeitos(agora);return}
   if(G.achar!==undefined&&G.achar!==null){
     var m=G.F.partes[G.achar].lab[0],fase=(performance.now()%900)/900;
     cx.beginPath();cx.arc(m.x*s+view.x,m.y*s+view.y,24+fase*22,0,7);cx.lineWidth=5;cx.strokeStyle='rgba(214,51,108,'+(1-fase)+')';cx.stroke();
     cx.beginPath();cx.arc(m.x*s+view.x,m.y*s+view.y,24,0,7);cx.strokeStyle='#d6336c';cx.lineWidth=3;cx.stroke();
   }
-  // números e douradas por cima, só das partes que faltamcx.textAlign='center';cx.textBaseline='middle';
+  // números e douradas por cima, só das partes que faltam
+  cx.textAlign='center';cx.textBaseline='middle';
   var topo=null;
   F.partes.forEach(function(p,k){
     if(G.feitas.has(k))return;
@@ -494,8 +549,8 @@ function usaBonus(){
 }
 $('#bb').onclick=usaBonus;
 $('#ver-tudo').onclick=function(){
-  var w=mesa.clientWidth,h=mesa.clientHeight-56,s=Math.min(w/W,h/H);
-  voaPara(W/2,H/2-28/s,s);
+  var topo=alturaTopo(),w=mesa.clientWidth,h=mesa.clientHeight-topo,s=Math.min(w/W,h/H);
+  voaPara(W/2,H/2-topo/2/s,s);
 };
 function quadro(agora){
   if(G){
@@ -548,7 +603,7 @@ cv.addEventListener('wheel',function(e){
   view.x=p.x-(p.x-view.x)*f;view.y=p.y-(p.y-view.y)*f;view.s=s;limita();sujo=true;
 },{passive:false});
 document.addEventListener('gesturestart',function(e){e.preventDefault()});
-window.addEventListener('resize',function(){if(G)ajusta(true)});
+window.addEventListener('resize',function(){if(G){ajusta(true);if(ver&&ver.fim)enquadra($('#veu').hidden?0:$('#cx').offsetHeight+10)}});
 
 /* o relógio para quando o app sai da tela */
 document.addEventListener('visibilitychange',function(){
