@@ -80,6 +80,8 @@ input{-webkit-user-select:text;user-select:text;font:700 18px var(--body);color:
 .baixo .est b:nth-child(2){animation-delay:.25s}.baixo .est b:nth-child(3){animation-delay:.5s}
 @keyframes entra{from{transform:translateY(110%)}}
 @keyframes estrela{from{transform:scale(0) rotate(-180deg);opacity:0}}
+.chip{white-space:nowrap}
+@media (max-width:400px){.top{padding:0 6px;gap:4px}.g{gap:4px}.chip{min-width:36px;padding:0 7px;font-size:1rem}#tempo{font-size:1.2rem;min-width:0;padding:0 10px}}
 /* tablet: mesmo link, tela própria */
 @media (min-width:700px) and (min-height:600px){
   h1{font-size:3.4rem}.sub{font-size:1.15rem}
@@ -115,7 +117,7 @@ input{-webkit-user-select:text;user-select:text;font:700 18px var(--body);color:
     <div class="top">
       <div class="g"><button class="chip" id="volta" type="button" aria-label="Voltar ao início">‹</button>
         <button class="chip" id="ver-tudo" type="button" aria-label="Ver o desenho inteiro">⤢</button></div>
-      <div class="chip" id="tempo">0:00</div>
+      <button class="chip" id="tempo" type="button" aria-label="Pausar">❚❚ 0:00</button>
       <div class="g"><button class="chip" id="bb" type="button" aria-label="Usar bônus">🎁 0</button>
         <div class="chip" id="pts">0</div></div>
     </div>
@@ -128,7 +130,7 @@ input{-webkit-user-select:text;user-select:text;font:700 18px var(--body);color:
 
 <script>
 'use strict';
-var VERSAO='2026-12-15.13';
+var VERSAO='2026-12-15.14';
 /* ---------- registro do que acontece, para achar bug (fica só neste celular até enviar) ---------- */
 var LOG=(function(){try{return JSON.parse(localStorage.getItem('pv2log'))||[]}catch(e){return []}})(),logT=0;
 function salvaLog(){clearTimeout(logT);logT=0;try{localStorage.setItem('pv2log',JSON.stringify(LOG))}catch(e){LOG=LOG.slice(-500)}}
@@ -361,9 +363,17 @@ function escolhe(c){
   sujo=true;
 }
 function hud(){
-  var t=$('#tempo');t.textContent=fmt(G.J.t);t.classList.toggle('pouco',G.J.t>0&&G.J.t<=20);t.classList.toggle('estourou',G.J.t<=0);
+  var t=$('#tempo');t.textContent='❚❚ '+fmt(G.J.t);t.classList.toggle('pouco',G.J.t>0&&G.J.t<=20);t.classList.toggle('estourou',G.J.t<=0);
   $('#pts').textContent=G.J.pts;$('#bb').textContent='🎁 '+SAVE.bonus;
 }
+/* pausa: o relógio para e o que foi pintado fica guardado */
+function pausa(){
+  if(!G||!G.rodando)return;
+  G.rodando=false;dedos.clear();log({ev:'pausa',t:Math.round(G.J.t)});gravar();
+  dialogo('<h2>⏸ Pausado</h2><p>O relógio parou.<br>Vá lá, o desenho te espera.</p><div class="big">'+fmt(G.J.t)+'</div>',
+    [['▶ Continuar',function(){G.rodando=true;G.ultimo=performance.now()}],['Início',inicio,1]]);
+}
+$('#tempo').onclick=pausa;
 function aviso(txt){$('#aviso').innerHTML='<span>'+txt+'</span>'}
 function toca(x,y){
   if(!G||!G.rodando)return;
@@ -639,7 +649,7 @@ window.addEventListener('resize',function(){if(G){ajusta(true);if(ver&&ver.fim)e
 document.addEventListener('visibilitychange',function(){
   if(document.hidden){
     dedos.clear();
-    if(G){gravar();if(G.rodando){G.rodando=false;dialogo('<h2>Pausado</h2>',[['▶ Continuar',function(){G.rodando=true;G.ultimo=performance.now()}],['Início',inicio,1]])}}
+    if(G){gravar();pausa()}
   }
 });
 /* reinicia sozinho quando sai versão nova (só fora da partida) */
