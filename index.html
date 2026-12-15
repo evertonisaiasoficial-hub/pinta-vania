@@ -118,7 +118,7 @@ input{-webkit-user-select:text;user-select:text;font:700 18px var(--body);color:
 
 <script>
 'use strict';
-var VERSAO='2026-12-15.10',BUILD=11;
+var VERSAO='2026-12-15.12';
 /* ---------- registro do que acontece, para achar bug (fica só neste celular até enviar) ---------- */
 var LOG=(function(){try{return JSON.parse(localStorage.getItem('pv2log'))||[]}catch(e){return []}})(),logT=0;
 function salvaLog(){clearTimeout(logT);logT=0;try{localStorage.setItem('pv2log',JSON.stringify(LOG))}catch(e){LOG=LOG.slice(-500)}}
@@ -443,7 +443,7 @@ function relatorio(){
     F.partes.forEach(function(p,k){if(!feitas.has(k))falta.push([k,p.c+1,p.lab[0].x,p.lab[0].y,p.lab[0].r])});
     return {desenho:F.nome,feitas:feitas.size,total:F.partes.length,tempo:Math.round(SAVE.jogo[i].t),falta:falta};
   });
-  return JSON.stringify({app:'pinta-vania',versao:VERSAO+' b'+BUILD,gerado:new Date().toISOString(),aparelho:navigator.userAgent,
+  return JSON.stringify({app:'pinta-vania',versao:VERSAO,gerado:new Date().toISOString(),aparelho:navigator.userAgent,
     tela:[innerWidth,innerHeight,devicePixelRatio],jogos:jogos,log:LOG});
 }
 function enviaRelatorio(){
@@ -629,6 +629,15 @@ document.addEventListener('visibilitychange',function(){
     if(G){gravar();if(G.rodando){G.rodando=false;dialogo('<h2>Pausado</h2>',[['▶ Continuar',function(){G.rodando=true;G.ultimo=performance.now()}],['Início',inicio,1]])}}
   }
 });
+/* reinicia sozinho quando sai versão nova (só fora da partida) */
+function procuraNova(){
+  fetch('index.html',{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){
+    var m=/var VERSAO='([^']+)'/.exec(t);
+    if(m&&m[1]!==VERSAO&&!G)location.reload();
+  }).catch(function(){});
+}
+setTimeout(procuraNova,2000);setInterval(procuraNova,30000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)procuraNova()});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
 requestAnimationFrame(quadro);
 log({ev:'app aberto',versao:VERSAO,tela:[innerWidth,innerHeight]});
