@@ -1,0 +1,425 @@
+# Gera os desenhos (polígonos numerados) e monta o index.html a partir de fonte/jogo.html.
+# Uso: python fonte/gerar.py
+import json, math, random, pathlib
+import numpy as np
+from PIL import Image, ImageDraw
+from scipy import ndimage
+
+W, H = 1000, 1400
+RAIZ = pathlib.Path(__file__).resolve().parent.parent
+
+S = []  # (cor, pontos) na ordem de pintura
+
+
+def P(c, pts):
+    S.append((c, [(float(x), float(y)) for x, y in pts]))
+
+
+def R(c, x, y, w, h):
+    P(c, [(x, y), (x + w, y), (x + w, y + h), (x, y + h)])
+
+
+def E(c, cx, cy, rx, ry=None, rot=0, n=28):
+    ry = rx if ry is None else ry
+    a = math.radians(rot)
+    pts = []
+    for i in range(n):
+        t = 2 * math.pi * i / n
+        x, y = rx * math.cos(t), ry * math.sin(t)
+        pts.append((cx + x * math.cos(a) - y * math.sin(a), cy + x * math.sin(a) + y * math.cos(a)))
+    P(c, pts)
+
+
+def onda(y0, amp, per, fase, passo=20):
+    return [(x, y0 + amp * math.sin(x / per + fase)) for x in range(-20, W + 40, passo)]
+
+
+def faixa(c, y0, amp, per, fase, base=H):
+    P(c, onda(y0, amp, per, fase) + [(W + 20, base), (-20, base)])
+
+
+def nuvem(cx, cy, s, c1, c2):
+    for dx, dy, r in ((-70, 8, 42), (70, 10, 40), (-28, -18, 52), (32, -12, 56), (0, 18, 50)):
+        E(c1, cx + dx * s, cy + dy * s, r * s)
+    E(c2, cx - 6 * s, cy + 6 * s, 62 * s, 24 * s)
+
+
+def sol(cx, cy, r, raios=10):
+    for i in range(raios):
+        a = 2 * math.pi * i / raios
+        P('laranja', [(cx + math.cos(a - .2) * r * 1.15, cy + math.sin(a - .2) * r * 1.15),
+                      (cx + math.cos(a) * r * 2, cy + math.sin(a) * r * 2),
+                      (cx + math.cos(a + .2) * r * 1.15, cy + math.sin(a + .2) * r * 1.15)])
+    E('ouro', cx, cy, r)
+    E('amarelo', cx, cy, r * .62)
+
+
+def flor(cx, cy, r, petala, miolo, n=6, caule=True):
+    if caule:
+        P('verde_escuro', [(cx - 5, cy), (cx + 5, cy), (cx + 9, cy + r * 3), (cx - 1, cy + r * 3)])
+        E('verde', cx - r * .7, cy + r * 1.9, r * .75, r * .32, 35, 16)
+        E('verde_claro', cx + r * .75, cy + r * 2.3, r * .75, r * .32, -35, 16)
+    for i in range(n):
+        a = 360 * i / n
+        E(petala, cx + math.cos(math.radians(a)) * r * .78, cy + math.sin(math.radians(a)) * r * .78, r * .62, r * .4, a, 18)
+    E(miolo, cx, cy, r * .46)
+
+
+def borboleta(cx, cy, s, c1, c2):
+    for lado in (-1, 1):
+        E(c1, cx + lado * 44 * s, cy - 24 * s, 46 * s, 34 * s, lado * -25)
+        E(c2, cx + lado * 52 * s, cy - 28 * s, 22 * s, 17 * s, lado * -25)
+        E(c1, cx + lado * 32 * s, cy + 30 * s, 32 * s, 26 * s, lado * 30)
+        E(c2, cx + lado * 36 * s, cy + 33 * s, 14 * s, 12 * s)
+    E('marrom_escuro', cx, cy, 10 * s, 52 * s)
+
+
+def pinheiro(cx, base, s):
+    R('marrom', cx - 9 * s, base - 30 * s, 18 * s, 34 * s)
+    for i, c in enumerate(('verde_escuro', 'verde', 'verde_claro')):
+        y = base - 26 * s - i * 40 * s
+        l = (62 - i * 13) * s
+        P(c, [(cx - l, y), (cx, y - 70 * s), (cx + l, y)])
+
+
+def arvore(cx, base, s, frutas=None):
+    P('marrom', [(cx - 16 * s, base), (cx - 9 * s, base - 95 * s), (cx + 9 * s, base - 95 * s), (cx + 16 * s, base)])
+    for dx, dy, r, c in ((-55, -115, 55, 'verde_escuro'), (55, -115, 55, 'verde_escuro'), (0, -170, 68, 'verde'),
+                         (-30, -115, 45, 'verde_claro'), (35, -135, 40, 'verde_claro')):
+        E(c, cx + dx * s, base + dy * s, r * s)
+    if frutas:
+        for dx, dy in ((-60, -120), (-12, -185), (48, -150), (20, -105), (70, -108)):
+            E(frutas, cx + dx * s, base + dy * s, 13 * s, n=12)
+
+
+def janela(x, y, w, h, vidro='azul_claro', moldura='branco'):
+    R(moldura, x, y, w, h)
+    g = max(5, w * .1)
+    mw, mh = (w - 3 * g) / 2, (h - 3 * g) / 2
+    for i in range(2):
+        for j in range(2):
+            R(vidro, x + g + i * (mw + g), y + g + j * (mh + g), mw, mh)
+
+
+def telhado(x, y, w, h, c1, c2, fiadas=3):
+    for i in range(fiadas):
+        a, b = i / fiadas, (i + 1) / fiadas
+        rec = w * .18
+        P(c1 if i % 2 == 0 else c2, [(x + rec * (1 - a), y + h * a), (x + w - rec * (1 - a), y + h * a),
+                                     (x + w - rec * (1 - b), y + h * b), (x + rec * (1 - b), y + h * b)])
+
+
+def casa(x, y, w, h, parede, t1, t2, porta='marrom', vidro='azul_claro'):
+    R('tijolo', x + w * .68, y - h * .5, w * .12, h * .4)
+    R(parede, x, y, w, h)
+    telhado(x - w * .08, y - h * .42, w * 1.16, h * .46, t1, t2)
+    R(porta, x + w * .41, y + h * .48, w * .18, h * .52)
+    E('ouro', x + w * .555, y + h * .75, max(6, w * .018), n=10)
+    janela(x + w * .08, y + h * .22, w * .25, h * .36, vidro)
+    janela(x + w * .67, y + h * .22, w * .25, h * .36, vidro)
+
+
+def cerca(x0, x1, y, h=70, passo=38):
+    R('bege', x0, y + h * .3, x1 - x0, h * .2)
+    for x in range(int(x0), int(x1) - 20, passo):
+        P('branco', [(x, y + 14), (x + 11, y), (x + 22, y + 14), (x + 22, y + h), (x, y + h)])
+
+
+def tufos(y0, y1, n, cores, seed):
+    r = random.Random(seed)
+    for i in range(n):
+        x = 40 + (i + r.random() * .6) * (920 / n)
+        y = r.uniform(y0, y1)
+        flor(x, y, r.uniform(20, 30), r.choice(cores), 'amarelo', r.choice((5, 6)), caule=False)
+
+
+def estrela(cx, cy, r, c):
+    P(c, [(cx + math.cos(math.pi * i / 5 - math.pi / 2) * (r if i % 2 == 0 else r * .45),
+           cy + math.sin(math.pi * i / 5 - math.pi / 2) * (r if i % 2 == 0 else r * .45)) for i in range(10)])
+
+
+def ceu(cores, ys, seed):
+    r = random.Random(seed)
+    R(cores[0], -20, -20, W + 40, H + 40)
+    for i, (c, y) in enumerate(zip(cores[1:], ys)):
+        faixa(c, y, 26, 120 + i * 30, r.uniform(0, 6))
+
+
+# ---------- cenas ----------
+def jardim():
+    ceu(['azul', 'azul_claro'], [330], 1)
+    sol(810, 190, 85, 8)
+    nuvem(260, 210, 1.4, 'branco', 'ceu_palido')
+    faixa('verde_claro', 700, 45, 150, 1)
+    faixa('verde', 1000, 35, 120, 3)
+    borboleta(360, 500, 2.0, 'rosa', 'amarelo')
+    for x, y, rr, c, m in ((200, 850, 110, 'vermelho', 'amarelo'), (520, 960, 130, 'rosa', 'ouro'),
+                           (820, 820, 115, 'roxo', 'amarelo'), (770, 1150, 90, 'laranja', 'marrom')):
+        flor(x, y, rr, c, m, 5)
+
+
+def campo():
+    ceu(['roxo', 'lilas', 'rosa_claro', 'pessego'], [140, 290, 430], 2)
+    nuvem(220, 150, .9, 'branco', 'rosa_claro')
+    nuvem(760, 260, 1.0, 'branco', 'rosa_claro')
+    sol(830, 500, 62, 9)
+    faixa('verde_claro', 610, 55, 130, 2)
+    faixa('verde', 760, 30, 160, 5)
+    for x, b, s in ((60, 720, .9), (150, 750, 1.1), (940, 735, 1.0)):
+        pinheiro(x, b, s)
+    arvore(820, 850, 1.35, 'vermelho')
+    casa(230, 640, 420, 310, 'creme', 'vermelho', 'vinho')
+    P('areia', [(400, 950), (490, 950), (640, 1420), (260, 1420)])
+    for i in range(7):
+        y = 985 + i * 60
+        E('bege', 445 + (18 if i % 2 else -18) * (1 + i * .15), y, 34 + i * 6, 17 + i * 2)
+    cerca(0, 330, 985)
+    cerca(600, 1000, 985)
+    faixa('verde_escuro', 1110, 18, 90, 1)
+    P('areia', [(345, 1100), (545, 1100), (640, 1420), (260, 1420)])
+    for i in range(3):
+        E('bege', 445 + (30 if i % 2 else -30), 1160 + i * 90, 60 + i * 10, 28 + i * 3)
+    tufos(1150, 1190, 3, ['rosa', 'branco'], 7)
+    for x, y, c in ((110, 1250, 'rosa'), (220, 1310, 'vermelho'), (760, 1260, 'roxo'), (890, 1300, 'laranja'), (700, 1360, 'branco')):
+        flor(x, y, 38, c, 'amarelo', caule=False)
+
+
+def farol():
+    ceu(['azul_escuro', 'azul', 'azul_claro', 'ceu_palido'], [160, 320, 480], 3)
+    sol(190, 190, 60)
+    nuvem(520, 160, .95, 'branco', 'ceu_palido')
+    nuvem(860, 300, .8, 'branco', 'ceu_palido')
+    for x, y, s in ((380, 340, 1), (470, 410, .8), (310, 450, .7)):
+        P('cinza_escuro', [(x - 34 * s, y - 16 * s), (x, y + 4 * s), (x + 34 * s, y - 16 * s), (x, y + 22 * s)])
+    for i, c in enumerate(('turquesa', 'azul', 'azul_escuro', 'azul', 'turquesa', 'azul_escuro', 'azul')):
+        faixa(c, 660 + i * 110, 20, 45 + i * 7, i * 1.9)
+        for k in range(5):
+            x = (k * 230 + i * 97) % 940 + 30
+            E('ceu_palido', x, 705 + i * 110, 46, 12)
+    for x, y, s, vela in ((200, 750, 1.0, 'vermelho'), (420, 900, 1.25, 'amarelo')):
+        R('marrom_escuro', x - 6 * s, y - 185 * s, 12 * s, 185 * s)
+        P(vela, [(x + 10 * s, y - 180 * s), (x + 105 * s, y - 25 * s), (x + 10 * s, y - 25 * s)])
+        P('branco', [(x - 10 * s, y - 150 * s), (x - 90 * s, y - 25 * s), (x - 10 * s, y - 25 * s)])
+        P('tijolo', [(x - 115 * s, y - 8 * s), (x + 125 * s, y - 8 * s), (x + 75 * s, y + 52 * s), (x - 70 * s, y + 52 * s)])
+        R('creme', x - 108 * s, y - 8 * s, 225 * s, 16 * s)
+    for x, y, rx, ry, c in ((820, 1060, 230, 130, 'cinza_escuro'), (690, 1110, 130, 80, 'cinza'), (930, 1150, 150, 100, 'cinza'),
+                            (790, 990, 110, 55, 'cinza_claro'), (640, 1170, 90, 50, 'cinza_escuro'), (870, 1230, 130, 70, 'cinza_escuro')):
+        E(c, x, y, rx, ry, n=11)
+    topo, base = 470, 990
+    for i in range(6):
+        a, b = i / 6, (i + 1) / 6
+        P('vermelho' if i % 2 == 0 else 'branco', [(755 - 45 * a, topo + (base - topo) * a), (845 + 45 * a, topo + (base - topo) * a),
+                                                   (845 + 45 * b, topo + (base - topo) * b), (755 - 45 * b, topo + (base - topo) * b)])
+    P('amarelo', [(740, 420), (420, 330), (420, 520)])
+    P('creme', [(740, 420), (420, 390), (420, 455)])
+    R('cinza_escuro', 725, 452, 150, 22)
+    janela(755, 385, 90, 68, 'ouro', 'cinza_escuro')
+    P('vinho', [(730, 385), (800, 315), (870, 385)])
+    E('ouro', 800, 310, 15)
+    for y in (560, 720, 880):
+        janela(778, y, 44, 56)
+    for x, y, c in ((130, 1270, 'laranja'), (330, 1320, 'rosa'), (540, 1280, 'amarelo')):
+        for k in range(3):
+            E(c, x + k * 8, y, 52 - k * 15, 30 - k * 8, 0, 20) if k % 2 == 0 else E('creme', x + k * 8, y, 36, 21)
+        P(c, [(x - 40, y), (x - 85, y - 30), (x - 85, y + 30)])
+        E('branco', x + 30, y - 7, 11)
+
+
+def balao(cx, cy, r, c1, c2, c3):
+    E(c1, cx, cy, r, r * 1.12, n=36)
+    E(c2, cx, cy, r * .68, r * 1.12, n=32)
+    E(c3, cx, cy, r * .3, r * 1.12, n=28)
+    for dx in (-.34, .34):
+        P('marrom_escuro', [(cx + dx * r - 3, cy + r * 1.02), (cx + dx * r + 3, cy + r * 1.02), (cx + dx * r * .6 + 3, cy + r * 1.5), (cx + dx * r * .6 - 3, cy + r * 1.5)])
+    R('marrom', cx - r * .27, cy + r * 1.48, r * .54, r * .34)
+    R('bege', cx - r * .3, cy + r * 1.46, r * .6, r * .09)
+
+
+def baloes():
+    ceu(['azul', 'azul_claro', 'ceu_palido', 'pessego'], [260, 500, 720], 4)
+    nuvem(160, 130, .75, 'branco', 'ceu_palido')
+    nuvem(820, 110, .7, 'branco', 'ceu_palido')
+    nuvem(560, 560, .8, 'branco', 'rosa_claro')
+    balao(300, 290, 155, 'vermelho', 'amarelo', 'laranja')
+    balao(720, 370, 125, 'roxo', 'rosa', 'lilas')
+    balao(130, 620, 75, 'verde', 'amarelo', 'verde_claro')
+    balao(860, 650, 70, 'azul_escuro', 'turquesa', 'branco')
+    balao(500, 120, 58, 'rosa', 'branco', 'vermelho')
+    for x, y, l, h, c in ((170, 1000, 300, 240, 'lilas'), (780, 1000, 330, 280, 'roxo'), (480, 1020, 300, 200, 'cinza')):
+        P(c, [(x - l, y), (x, y - h), (x + l, y)])
+        P('branco', [(x - l * .26, y - h * .74), (x, y - h), (x + l * .26, y - h * .74), (x + l * .09, y - h * .66), (x - l * .08, y - h * .76)])
+    faixa('verde_claro', 950, 35, 120, 0)
+    faixa('verde', 1090, 45, 150, 2.5)
+    for x, b in ((60, 1040), (130, 1060), (900, 1050), (955, 1075)):
+        pinheiro(x, b, .75)
+    casa(210, 960, 160, 125, 'creme', 'vermelho', 'vinho')
+    casa(420, 990, 180, 140, 'rosa_claro', 'roxo', 'azul_escuro')
+    casa(660, 955, 165, 128, 'ceu_palido', 'laranja', 'tijolo')
+    faixa('verde_escuro', 1210, 30, 110, 4)
+    for x, y in ((90, 1260), (300, 1300), (540, 1245), (750, 1290), (930, 1250)):
+        arvore(x, y + 70, .6, 'laranja')
+    tufos(1360, 1375, 11, ['rosa', 'branco', 'amarelo', 'lilas'], 9)
+
+
+def moinho():
+    ceu(['roxo', 'rosa', 'laranja', 'pessego', 'amarelo'], [130, 250, 370, 480], 5)
+    sol(500, 560, 75, 12)
+    nuvem(170, 170, .9, 'lilas', 'rosa_claro')
+    nuvem(810, 130, .85, 'lilas', 'rosa_claro')
+    faixa('verde', 610, 50, 140, 0)
+    for i in range(9):
+        pinheiro(40 + i * 40, 660 + (i % 3) * 14, .55)
+    P('creme', [(690, 760), (730, 390), (850, 390), (890, 760)])
+    for i in range(5):
+        y = 430 + i * 66
+        for k in range(3):
+            x = 735 + k * 40 + (20 if i % 2 else 0)
+            R('bege', x, y, 30, 22)
+    janela(765, 620, 52, 62)
+    P('vinho', [(712, 392), (790, 300), (868, 392)])
+    for ang in (20, 110, 200, 290):
+        a = math.radians(ang)
+        ux, uy, vx, vy = math.cos(a), math.sin(a), -math.sin(a), math.cos(a)
+        q = lambda d, l: (790 + ux * d + vx * l, 400 + uy * d + vy * l)
+        P('marrom', [q(0, -7), q(230, -7), q(230, 7), q(0, 7)])
+        for i in range(4):
+            P('branco' if i % 2 == 0 else 'rosa_claro', [q(55 + i * 44, 9), q(95 + i * 44, 9), q(95 + i * 44, 62), q(55 + i * 44, 62)])
+    E('marrom_escuro', 790, 400, 22)
+    casa(110, 640, 270, 200, 'ceu_palido', 'azul_escuro', 'azul')
+    faixa('verde_claro', 850, 16, 100, 2)
+    faixa('turquesa', 950, 18, 80, 1)
+    faixa('azul', 1040, 14, 70, 3)
+    faixa('azul_escuro', 1150, 16, 90, 5)
+    for k in range(14):
+        E('ceu_palido', (k * 173) % 930 + 35, 985 + (k * 89) % 220, 34, 9)
+    n = 12
+    arco = [(150 + 700 * i / n, 965 - 105 * math.sin(math.pi * i / n)) for i in range(n + 1)]
+    P('tijolo', arco + [(x, y + 62) for x, y in reversed(arco)])
+    for i in range(n):
+        (x0, y0), (x1, y1) = arco[i], arco[i + 1]
+        P('bege' if i % 2 else 'creme', [(x0 + 4, y0 + 8), (x1 - 4, y1 + 8), (x1 - 4, y1 + 36), (x0 + 4, y0 + 36)])
+    for i, (x, y) in enumerate(arco):
+        R('marrom_escuro', x - 6, y - 58, 12, 64)
+    for i in range(n):
+        (x0, y0), (x1, y1) = arco[i], arco[i + 1]
+        P('marrom', [(x0, y0 - 58), (x1, y1 - 58), (x1, y1 - 44), (x0, y0 - 44)])
+    for x, y in ((180, 1090), (330, 1180), (760, 1120)):
+        E('verde', x, y, 62, 24)
+        flor(x, y - 14, 25, 'rosa_claro', 'amarelo', 7, caule=False)
+    for x, y, s in ((560, 1110, 1.0), (470, 1190, .65)):
+        E('branco', x, y, 70 * s, 36 * s)
+        E('branco', x + 55 * s, y - 45 * s, 28 * s)
+        P('laranja', [(x + 80 * s, y - 52 * s), (x + 118 * s, y - 40 * s), (x + 80 * s, y - 32 * s)])
+        E('cinza_claro', x - 12 * s, y - 2, 40 * s, 19 * s, -15)
+    faixa('verde_escuro', 1270, 26, 85, 0)
+    tufos(1300, 1350, 10, ['vermelho', 'rosa', 'branco', 'roxo', 'laranja'], 11)
+
+
+def noite():
+    ceu(['noite', 'azul_escuro', 'roxo', 'lilas'], [280, 470, 600], 6)
+    E('amarelo', 820, 180, 85)
+    E('creme', 797, 162, 22)
+    E('creme', 848, 205, 15)
+    E('creme', 840, 140, 11)
+    r = random.Random(12)
+    for i in range(26):
+        x = 70 + (i % 7) * 140 + r.uniform(-35, 35)
+        y = 55 + (i // 7) * 100 + r.uniform(-28, 28)
+        if math.hypot(x - 820, y - 180) > 130:
+            estrela(x, y, r.uniform(20, 32), r.choice(['amarelo', 'ouro', 'branco']))
+    faixa('cinza_escuro', 640, 70, 110, 1)
+    faixa('verde_escuro', 760, 40, 140, 4)
+    paredes = ['creme', 'rosa_claro', 'ceu_palido', 'pessego', 'bege', 'cinza_claro']
+    telhas = [('vermelho', 'vinho'), ('roxo', 'azul_escuro'), ('laranja', 'tijolo'), ('turquesa', 'azul')]
+    k = 0
+    for linha, (y, xs) in enumerate(((650, (40, 290, 540, 790)), (860, (130, 410, 690)), (1085, (40, 310, 580, 820)))):
+        for x in xs:
+            w = 185 if linha != 1 else 210
+            if x + w > 990:
+                w = 150
+            casa(x, y, w, 150, paredes[k % 6], *telhas[(k + linha) % 4], vidro='ouro' if k % 3 else 'amarelo')
+            k += 1
+        cerca(0, 1000, y + 128, 40, 46) if linha == 1 else None
+    for x, b in ((262, 800), (515, 790), (765, 805), (80, 1010), (370, 1020), (640, 1010), (950, 1015)):
+        pinheiro(x, b, .62)
+    faixa('cinza', 1240, 8, 100, 0)
+    for i in range(10):
+        R('amarelo', 25 + i * 100, 1310, 58, 18)
+    for x in (120, 500, 880):
+        R('marrom_escuro', x - 5, 1150, 10, 130)
+        E('ouro', x, 1140, 24)
+        E('amarelo', x, 1140, 11)
+    faixa('verde', 1350, 10, 60, 2)
+
+
+CORES = {
+    'branco': '#ffffff', 'creme': '#fdf0c8', 'bege': '#e6c99b', 'areia': '#d9b06f', 'amarelo': '#ffe14d', 'ouro': '#f9b200',
+    'laranja': '#f77f1f', 'pessego': '#ffc49b', 'rosa_claro': '#ffb8d2', 'rosa': '#f4558f', 'vermelho': '#e03131', 'vinho': '#96183a',
+    'tijolo': '#b5533c', 'marrom': '#8d5a34', 'marrom_escuro': '#53331f', 'lilas': '#c5a3ee', 'roxo': '#7b45c4', 'noite': '#1f2460',
+    'azul_escuro': '#27479e', 'azul': '#3d86e0', 'azul_claro': '#8fc9f5', 'ceu_palido': '#d3edff', 'turquesa': '#25b7b0',
+    'verde_escuro': '#216b3a', 'verde': '#46a548', 'verde_claro': '#9ed45f', 'cinza_claro': '#d5d8de', 'cinza': '#9aa0ab', 'cinza_escuro': '#575d6b',
+}
+
+
+def raster(shapes):
+    img = Image.new('I', (W, H), 0)
+    d = ImageDraw.Draw(img)
+    for i, (_, pts) in enumerate(shapes):
+        d.polygon(pts, fill=i + 1)
+    return np.array(img)
+
+
+def numeros(shapes):
+    """Para cada forma: lista de (x, y, raio) das partes visíveis onde cabe um número."""
+    ids = raster(shapes)
+    caixas = ndimage.find_objects(ids, max_label=len(shapes))
+    saida = []
+    for i in range(len(shapes)):
+        lab = []
+        if caixas[i] is not None:
+            sy, sx = caixas[i]
+            m = np.pad(ids[sy, sx] == i + 1, 1)
+            comp, n = ndimage.label(m)
+            dist = ndimage.distance_transform_edt(m)
+            for k in range(1, n + 1):
+                d = np.where(comp == k, dist, 0)
+                y, x = np.unravel_index(int(d.argmax()), d.shape)
+                if d[y, x] >= 6:
+                    lab.append((int(x - 1 + sx.start), int(y - 1 + sy.start), int(d[y, x])))
+        saida.append(lab)
+    return saida
+
+
+def monta(nome, fn):
+    S.clear()
+    fn()
+    shapes = list(S)
+    while True:
+        labs = numeros(shapes)
+        keep = [s for s, l in zip(shapes, labs) if l]
+        if len(keep) == len(shapes):
+            break
+        shapes = keep
+    usadas = []
+    for c, _ in shapes:
+        if c not in usadas:
+            usadas.append(c)
+    usadas.sort(key=list(CORES).index)
+    Image.fromarray(np.array([[255, 255, 255]] + [[int(CORES[c][i:i + 2], 16) for i in (1, 3, 5)] for c, _ in shapes], 'uint8')[raster(shapes)]).save(PREVIA / f'{fn.__name__}.png')
+    print(f'{nome}: {len(shapes)} partes, {len(usadas)} cores, {sum(map(len, labs))} números')
+    return {'nome': nome, 'cores': [CORES[c] for c in usadas],
+            'f': [[usadas.index(c), ' '.join(f'{round(x)} {round(y)}' for x, y in pts), [v for l in lab for v in l]]
+                  for (c, pts), lab in zip(shapes, labs)]}
+
+
+if __name__ == '__main__':
+    import sys
+    PREVIA = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else RAIZ / 'fonte' / 'previa')
+    PREVIA.mkdir(parents=True, exist_ok=True)
+    fases = [monta(n, f) for n, f in (('Jardim', jardim), ('Farol', farol), ('Casa no campo', campo),
+                                      ('Balões', baloes), ('Moinho', moinho), ('Vila à noite', noite))]
+    html = (RAIZ / 'fonte' / 'jogo.html').read_text(encoding='utf-8')
+    fontes = '\n'.join(l for l in (RAIZ / 'fonte' / 'fontes.css').read_text(encoding='utf-8').splitlines())
+    html = html.replace('/*FONTES*/', fontes).replace('/*FASES*/[]', json.dumps(fases, ensure_ascii=False, separators=(',', ':')))
+    (RAIZ / 'index.html').write_text(html, encoding='utf-8')
+    print('index.html', len(html) // 1024, 'KB')
