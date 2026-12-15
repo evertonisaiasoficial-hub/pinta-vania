@@ -91,6 +91,7 @@ input{-webkit-user-select:text;user-select:text;font:700 18px var(--body);color:
 #atu{position:absolute;right:10px;top:calc(var(--st) + 12px);width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:#fff;font-size:1.2rem;padding:0}
 #atu.nova{border-color:var(--accent);box-shadow:0 0 0 4px rgba(214,51,108,.25)}
 .chip{white-space:nowrap}
+#volta{background:var(--accent);border-color:var(--accent);color:#fff;font-size:1rem;padding:0 14px}
 @media (max-width:400px){h1{font-size:1.9rem}#atu{width:38px;height:38px;font-size:1rem}.top{padding:0 6px;gap:4px}.g{gap:4px}.chip{min-width:36px;padding:0 7px;font-size:1rem}#tempo{font-size:1.2rem;min-width:0;padding:0 10px}}
 /* tablet: mesmo link, tela própria */
 @media (min-width:700px) and (min-height:600px){
@@ -126,8 +127,7 @@ input{-webkit-user-select:text;user-select:text;font:700 18px var(--body);color:
   <div id="mesa">
     <canvas id="cv"></canvas>
     <div class="top">
-      <div class="g"><button class="chip" id="volta" type="button" aria-label="Voltar ao início">🏠</button>
-        <button class="chip" id="ver-tudo" type="button" aria-label="Ver o desenho inteiro" hidden>🔍−</button></div>
+      <button class="chip" id="volta" type="button">🏠 Início</button>
       <button class="chip" id="tempo" type="button" aria-label="Pausar">❚❚ 0:00</button>
       <div class="g"><button class="chip" id="bb" type="button" aria-label="Usar bônus">🎁 0</button>
         <div class="chip" id="pts">0</div></div>
@@ -141,7 +141,7 @@ input{-webkit-user-select:text;user-select:text;font:700 18px var(--body);color:
 
 <script>
 'use strict';
-var VERSAO='2026-12-15.16';
+var VERSAO='2026-12-15.17';
 /* ---------- registro do que acontece, para achar bug (fica só neste celular até enviar) ---------- */
 var LOG=(function(){try{return JSON.parse(localStorage.getItem('pv2log'))||[]}catch(e){return []}})(),logT=0;
 function salvaLog(){clearTimeout(logT);logT=0;try{localStorage.setItem('pv2log',JSON.stringify(LOG))}catch(e){LOG=LOG.slice(-500)}}
@@ -515,7 +515,6 @@ var xadrez=(function(){
   return cx.createPattern(c,'repeat');
 })();
 function desenha(){
-  $('#ver-tudo').hidden=!(view.s>view.base*1.15); // só aparece com zoom
   var F=G.F,s=view.s,J=G.J,w=mesa.clientWidth,h=mesa.clientHeight;
   cx.setTransform(1,0,0,1,0,0);cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);
   cx.setTransform(dpr*s,0,0,dpr*s,dpr*view.x,dpr*view.y);
@@ -593,10 +592,6 @@ function usaBonus(){
     ['Guardar para depois',volta,1]]);
 }
 $('#bb').onclick=usaBonus;
-$('#ver-tudo').onclick=function(){
-  var topo=alturaTopo(),w=mesa.clientWidth,h=mesa.clientHeight-topo,s=Math.min(w/W,h/H);
-  voaPara(W/2,H/2-topo/2/s,s);
-};
 function tiraPresente(){if(!SAVE.bonus)return 0;SAVE.bonus--;return 1}
 function castigo(){
   var J=G.J,perde=tiraPresente();
