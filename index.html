@@ -90,6 +90,7 @@ input{-webkit-user-select:text;user-select:text;font:700 18px var(--body);color:
 @keyframes estrela{from{transform:scale(0) rotate(-180deg);opacity:0}}
 #atu{position:absolute;right:10px;top:calc(var(--st) + 12px);width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:#fff;font-size:1.2rem;padding:0}
 #atu.nova{border-color:var(--accent);box-shadow:0 0 0 4px rgba(214,51,108,.25)}
+#levar,#trazer{width:100%;max-width:460px;flex:none}
 .chip{white-space:nowrap}
 #volta{background:var(--accent);border-color:var(--accent);color:#fff;font-size:1rem;padding:0 14px}
 @media (max-width:400px){h1{font-size:1.9rem}#atu{width:38px;height:38px;font-size:1rem}.top{padding:0 6px;gap:4px}.g{gap:4px}.chip{min-width:36px;padding:0 7px;font-size:1rem}#tempo{font-size:1.2rem;min-width:0;padding:0 10px}}
@@ -121,6 +122,8 @@ input{-webkit-user-select:text;user-select:text;font:700 18px var(--body);color:
   <div class="nivel" id="nivel"></div>
   <div class="abas"><button type="button" id="a0">🎨 Desenhos</button><button type="button" id="a1">🖼 Galeria</button></div>
   <div class="cards" id="cards"></div>
+  <button type="button" class="go alt" id="levar" hidden>📲 Levar meu jogo para o aplicativo</button>
+  <button type="button" class="go alt" id="trazer" hidden>📥 Trazer meu jogo do navegador</button>
   <button type="button" id="rel">🐞 Deu problema? Enviar relatório</button>
 </section>
 <section class="tela" id="jogo" hidden>
@@ -141,7 +144,7 @@ input{-webkit-user-select:text;user-select:text;font:700 18px var(--body);color:
 
 <script>
 'use strict';
-var VERSAO='2026-12-15.17';
+var VERSAO='2026-12-15.18';
 /* ---------- registro do que acontece, para achar bug (fica só neste celular até enviar) ---------- */
 var LOG=(function(){try{return JSON.parse(localStorage.getItem('pv2log'))||[]}catch(e){return []}})(),logT=0;
 function salvaLog(){clearTimeout(logT);logT=0;try{localStorage.setItem('pv2log',JSON.stringify(LOG))}catch(e){LOG=LOG.slice(-500)}}
@@ -192,8 +195,9 @@ function escuro(hex){var n=parseInt(hex.slice(1),16);return (n>>16)*.299+((n>>8)
 /* ---------- conta (pedida uma única vez neste celular) ---------- */
 function entrar(){
   if(SAVE.conta)return inicio();
-  $('#cx').innerHTML='<h2>Bem-vinda! 🎨</h2><p>Crie seu login. Só pede desta vez.</p><input id="ln" placeholder="Seu nome" autocomplete="username" maxlength="20"><input id="ls" type="password" placeholder="Crie uma senha" autocomplete="new-password" maxlength="30"><p id="le"></p><button type="button" class="go" id="lo">Entrar</button>';
-  $('#veu').hidden=false;
+  $('#cx').innerHTML='<h2>Bem-vinda! 🎨</h2><p>Crie seu login. Só pede desta vez.</p><input id="ln" placeholder="Seu nome" autocomplete="username" maxlength="20"><input id="ls" type="password" placeholder="Crie uma senha" autocomplete="new-password" maxlength="30"><p id="le"></p><button type="button" class="go" id="lo">Entrar</button><button type="button" class="go alt" id="lt">📥 Trazer meu jogo do navegador</button>';
+  $('#veu').hidden=false;$('#veu').classList.remove('baixo');
+  $('#lt').onclick=trazer;
   $('#lo').onclick=function(){
     var n=$('#ln').value.trim(),s=$('#ls').value;
     if(!n||s.length<4){$('#le').textContent='Escreva o nome e uma senha com 4 letras ou mais.';return}
@@ -201,6 +205,23 @@ function entrar(){
     if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
     inicio();
   };
+}
+/* o app instalado no iPhone guarda separado do navegador: leva o jogo por cópia e cola */
+var INSTALADO=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+function levar(){
+  var txt='PV1:'+JSON.stringify(SAVE);
+  function ok(){dialogo('<h2>📲 Copiado!</h2><p>Agora abra o aplicativo Pinta Vânia e toque em "Trazer meu jogo do navegador".</p>',[['Entendi',function(){}]])}
+  function manual(){window.prompt('Copie este código:',txt)}
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(ok,manual);else manual();
+}
+function recebe(txt){
+  var d=null;try{if(txt&&txt.indexOf('PV1:')===0)d=JSON.parse(txt.slice(4))}catch(e){}
+  if(!d||!d.conta||!d.galeria){window.alert('Não achei o seu jogo. No navegador, toque primeiro em "Levar meu jogo".');return}
+  SAVE=d;gravar();location.reload();
+}
+function trazer(){
+  function manual(){recebe(window.prompt('Cole aqui o código do seu jogo:'))}
+  if(navigator.clipboard&&navigator.clipboard.readText)navigator.clipboard.readText().then(recebe,manual);else manual();
 }
 /* ---------- início, níveis e galeria ---------- */
 var aba=0;
@@ -227,6 +248,8 @@ function inicio(){
   var n=1+Math.floor(Math.sqrt(total/1500)),de=1500*(n-1)*(n-1),ate=1500*n*n;
   $('#resumo').textContent='Oi, '+nomeDela()+'!'+(SAVE.volta?' Rodada '+(SAVE.volta+1):'')+(SAVE.guardado?' ⏱ +'+SAVE.guardado+'s para o próximo desenho':'');
   $('#nivel').innerHTML='⭐ Nível '+n+' · '+total+' pontos · 🎁 '+SAVE.bonus+'<i><b style="width:'+Math.round((total-de)/(ate-de)*100)+'%"></b></i>';
+  var novo=!SAVE.galeria.length&&!Object.keys(SAVE.jogo).length;
+  $('#levar').hidden=INSTALADO||novo;$('#trazer').hidden=!(INSTALADO&&novo);
   [0,1].forEach(function(k){$('#a'+k).setAttribute('aria-current',String(k===aba))});
   $('#cards').textContent='';
   if(aba===0)FASES.forEach(function(F,i){
@@ -487,7 +510,7 @@ function enviaRelatorio(){
   if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f]}).catch(function(){});return}
   var a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=nome;a.click();
 }
-$('#rel').onclick=enviaRelatorio;
+$('#rel').onclick=enviaRelatorio;$('#levar').onclick=levar;$('#trazer').onclick=trazer;
 $('#volta').onclick=function(){gravar();inicio()};
 
 /* ---------- desenho, zoom e arrasto ---------- */
