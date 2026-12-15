@@ -1,0 +1,562 @@
+<title>Pinta Vânia</title>
+<meta name="claude:search" content="Jogo de pintar por cores para celular. Escolha uma cor na paleta e toque nas partes do desenho (flores, coruja, girassol) para pintar; no fim o jogo mostra o modelo e dá uma nota. Cada fase tem dicas e uma paleta limitada, e a dificuldade aumenta. Parecido com pintura por números.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@500;700;800&family=Playfair+Display:ital,wght@0,700;0,800;1,700;1,800&display=swap" rel="stylesheet">
+<style>
+/* Layout: tela fixa de um app, sem rolagem. Cabeçalho, fases, desenho que ocupa o espaço que sobra, paleta e botões embaixo. */
+:root{
+  --bg:#f5f0fb; --card:#ffffff; --fg:#2b1a3a; --muted:#6e5d80; --accent:#d6336c; --accent-fg:#ffffff;
+  --blank:#e6e0f0; --line:#d9cfe8; --ok:#2e9e5b; --near:#d98e04; --bad:#d6336c;
+  --display:'Fredoka','Trebuchet MS',system-ui,sans-serif; --body:'Nunito',system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#17101f; --card:#241a31; --fg:#f1e9fa; --muted:#b9a8cc; --accent:#ff6b9a; --accent-fg:#2b0a1a;
+  --blank:#3a2f4a; --line:#3d3150; --ok:#59d08a; --near:#f2b84b; --bad:#ff6b9a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#17101f; --card:#241a31; --fg:#f1e9fa; --muted:#b9a8cc; --accent:#ff6b9a; --accent-fg:#2b0a1a;
+  --blank:#3a2f4a; --line:#3d3150; --ok:#59d08a; --near:#f2b84b; --bad:#ff6b9a; color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.3;
+  padding-block:6px;padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(14px,env(safe-area-inset-right,0px))}
+button{font-family:inherit}
+.app{height:100%;max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:8px}
+header{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.logo{display:flex;align-items:center;gap:8px;min-width:0}
+.logo>svg{flex:none;width:46px;height:46px;filter:drop-shadow(0 2px 3px rgba(60,20,80,.25))}
+.wm{min-width:0}
+.name{font-family:'Playfair Display',Georgia,serif;font-weight:800;font-size:1.7rem;line-height:1;white-space:nowrap;letter-spacing:-.01em}
+.name .p1{color:var(--fg)}
+.name .p2{font-style:italic;background:linear-gradient(100deg,#e0245e 0%,#f76707 55%,#8a3ffc 100%);-webkit-background-clip:text;background-clip:text;color:transparent;padding-right:.08em}
+.tag{font:800 .6rem var(--body);letter-spacing:.26em;text-transform:uppercase;color:var(--muted);margin-top:4px;display:flex;align-items:center;gap:6px}
+.tag::before{content:"";width:18px;height:3px;border-radius:3px;background:linear-gradient(90deg,#e0245e,#f76707)}
+.pts{flex:none;background:var(--card);color:var(--fg);border:2px solid var(--line);border-radius:14px;padding:5px 10px;font:800 .85rem var(--body);display:flex;flex-direction:column;align-items:center;line-height:1.15;cursor:pointer}
+.pts b{font-size:1.05rem}
+.pts small{font-size:.65rem;font-weight:800;color:var(--accent)}
+.levels{flex:none;display:flex;gap:6px}
+.lv{flex:1;min-width:0;border:2px solid var(--line);background:var(--card);color:var(--fg);border-radius:12px;padding:3px 2px;font:700 .75rem var(--body);cursor:pointer;display:flex;flex-direction:column;align-items:center;line-height:1.1}
+.lv b{font-family:var(--display);font-size:1.05rem;font-weight:600}
+.lv .st{font-size:.7rem;letter-spacing:1px;color:var(--near);min-height:1em}
+.lv[aria-current="true"]{border-color:var(--accent);background:var(--accent);color:var(--accent-fg)}
+.lv[aria-current="true"] .st{color:var(--accent-fg)}
+main{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+.stage{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px;background:var(--card);border-radius:18px;padding:8px;position:relative;border:2px solid var(--line)}
+.top{flex:none;display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:0 4px}
+.top h2{font:500 1.05rem var(--display);margin:0}
+.top small{font-weight:800;color:var(--muted);font-size:.8rem}
+.pbar{flex:none;height:6px;border-radius:99px;background:var(--blank);overflow:hidden}
+.pbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#e0245e,#f76707);transition:width .3s}
+.msg{flex:none;margin:0;padding:6px 10px;border-radius:12px;background:color-mix(in srgb,var(--accent) 12%,var(--card));font-weight:800;font-size:.86rem;text-align:center}
+.msg.hot{background:var(--accent);color:var(--accent-fg)}
+.tipl{flex:none;margin:0;font-size:.74rem;line-height:1.25;font-weight:700;color:var(--muted);text-align:center}
+.tipl b{color:var(--accent)}
+.artbox{flex:1;min-height:0;border-radius:12px;overflow:hidden}
+svg.art{display:block;width:100%;height:100%;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.sh{fill:var(--blank);stroke:rgba(30,20,45,.55);stroke-width:1;stroke-linejoin:round}
+.ns{stroke:none}
+.ln{fill:none;stroke:var(--blank);stroke-width:6;stroke-linecap:round}
+svg.live .sh,svg.live .ln{cursor:pointer}
+g.flash .sh{stroke:var(--accent);stroke-width:3.5}
+g.flash .ln{stroke-dasharray:5 4}
+.ov,.vn,.hl{pointer-events:none}
+.vn{fill:none;stroke:rgba(0,0,0,.32);stroke-width:.5;stroke-linecap:round}
+.hl{fill:rgba(255,255,255,.22)}
+.hit{fill:none;stroke:transparent;stroke-width:5;pointer-events:stroke}
+.hit.wide{stroke-width:16;stroke-linecap:round}
+.badge circle{fill:var(--card);stroke:var(--accent);stroke-width:1.5}
+.badge text{font:800 9px var(--body);fill:var(--fg);text-anchor:middle;dominant-baseline:central}
+.pal{flex:none;display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.sw{width:36px;height:36px;border-radius:50%;border:3px solid var(--card);box-shadow:0 0 0 2px var(--line);cursor:pointer;font:800 .8rem var(--body);display:grid;place-items:center;padding:0;transition:transform .12s}
+.sw[aria-pressed="true"]{box-shadow:0 0 0 3px var(--accent);transform:scale(1.14)}
+.sw.pulse{animation:pulse .5s ease-in-out 5}
+@keyframes pulse{50%{transform:scale(1.35)}}
+.tools{flex:none;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+button.t{border:2px solid var(--line);background:var(--card);color:var(--fg);border-radius:14px;padding:5px 4px;font:800 .8rem var(--body);line-height:1.15;text-align:center;cursor:pointer;display:flex;flex-direction:column;align-items:center}
+button.t small{font-weight:700;color:var(--muted);font-size:.68rem}
+button.t[aria-pressed="true"]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,var(--card))}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,.sw:focus-visible,.lv:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.go{flex:none;border:0;background:var(--accent);color:var(--accent-fg);border-radius:14px;padding:11px;font:600 1.05rem var(--display);cursor:pointer;width:100%}
+.go.alt{background:var(--card);color:var(--fg);border:2px solid var(--line);font-size:.92rem;padding:9px 6px}
+.go.ready{animation:glow 1.4s ease-in-out infinite}
+@keyframes glow{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 30%,transparent)}}
+.peek{position:absolute;inset:0;background:var(--card);border-radius:16px;padding:8px;z-index:5;display:flex;flex-direction:column;gap:6px}
+.peek p{margin:0;font-weight:800;text-align:center;color:var(--accent)}
+.peek .artbox{flex:1}
+.res{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+.pair{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pair figure{margin:0;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:5px;gap:2px}
+.pair figcaption{flex:none;font-weight:800;text-align:center;font-size:.78rem;color:var(--muted)}
+.score{flex:none;text-align:center;background:var(--card);border-radius:16px;padding:8px 10px;border:2px solid var(--line)}
+.score .row{display:flex;justify-content:center;align-items:center;gap:14px}
+.stars{font-size:1.6rem;letter-spacing:3px;color:var(--near);animation:pop .5s ease-out}
+.stars i{font-style:normal;color:var(--line)}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+.score .n{font-family:var(--display);font-weight:600;font-size:2.3rem;line-height:1;color:var(--accent)}
+.score .n small{font-size:.95rem;color:var(--muted)}
+.score p{margin:3px 0 0;font-weight:800;font-size:.88rem}
+.score .pen{color:var(--muted);font-weight:700;font-size:.74rem}
+.two{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sheet[hidden]{display:none}
+.sheet{position:fixed;inset:0;z-index:20;background:rgba(20,10,30,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+.sheet .card{background:var(--bg);color:var(--fg);border-radius:20px;padding:16px;width:100%;max-width:440px;max-height:85%;overflow-y:auto;position:relative;border:2px solid var(--line)}
+.sheet .x{position:sticky;top:0;float:right;width:36px;height:36px;border-radius:50%;border:2px solid var(--line);background:var(--card);color:var(--fg);font-size:1rem;cursor:pointer}
+.sheet h3{font:600 1.2rem var(--display);margin:0 0 10px}
+.pbig{height:12px;border-radius:99px;background:var(--blank);overflow:hidden;margin:6px 0 12px}
+.pbig i{display:block;height:100%;background:linear-gradient(90deg,#e0245e,#f76707)}
+.plist,ul.bd{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.plist li{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;background:var(--card);border-radius:12px;padding:8px 12px;font-weight:700;font-size:.92rem}
+.plist .got{color:var(--ok)}.plist .lock{color:var(--muted)}
+ul.bd li{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;background:var(--card);border-radius:12px;padding:8px 12px;font-weight:700;font-size:.9rem}
+.dots{display:flex;gap:4px;align-items:center}
+.dot{width:18px;height:18px;border-radius:50%;box-shadow:0 0 0 2px var(--line)}
+.w-ok{color:var(--ok)}.w-near{color:var(--near)}.w-bad{color:var(--bad)}
+@media (prefers-reduced-motion:reduce){.sw.pulse,.stars,.go.ready{animation:none}.sw{transition:none}}
+</style>
+
+<div class="app">
+  <header>
+    <div class="logo">
+      <svg viewBox="0 0 64 64" role="img" aria-label="Paleta de tintas com pincel">
+        <defs>
+          <linearGradient id="gp" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6e5"/><stop offset="1" stop-color="#f3d9b1"/></linearGradient>
+          <linearGradient id="gb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9a04a"/><stop offset="1" stop-color="#9a5b1f"/></linearGradient>
+        </defs>
+        <path d="M31 5C14 5 3 18 5 33c2 15 15 25 29 25 7 0 8-6 5-10-3-4 0-9 6-9h6c8 0 12-8 9-17C52 13 43 5 31 5Z" fill="url(#gp)" stroke="#b98a4e" stroke-width="2" stroke-linejoin="round"/>
+        <circle cx="19" cy="38" r="4.2" fill="#fff" stroke="#b98a4e" stroke-width="1.6"/>
+        <circle cx="19" cy="22" r="5" fill="#e0245e"/><circle cx="31" cy="14.5" r="5" fill="#f59f00"/><circle cx="44" cy="17.5" r="5" fill="#2fa38f"/><circle cx="13" cy="31" r="4.2" fill="#8a3ffc"/>
+        <circle cx="18.5" cy="21" r="1.4" fill="#fff" opacity=".55"/><circle cx="30.5" cy="13.5" r="1.4" fill="#fff" opacity=".55"/>
+        <g transform="rotate(38 46 44)"><rect x="43.6" y="24" width="4.8" height="25" rx="2.4" fill="url(#gb)" stroke="#6e3f12" stroke-width="1"/><rect x="43.2" y="46" width="5.6" height="5" fill="#d9dde3" stroke="#8a9099" stroke-width=".8"/><path d="M43.4 51 C43.4 58 46 62 46 62 C46 62 48.6 58 48.6 51Z" fill="#e0245e" stroke="#9c1240" stroke-width="1"/></g>
+      </svg>
+      <div class="wm"><div class="name" aria-label="Pinta Vânia"><span class="p1">Pinta</span> <span class="p2">Vânia</span></div><div class="tag">jogo de pintar</div></div>
+    </div>
+    <button class="pts" id="total" type="button" aria-label="Pontos e prêmios"></button>
+  </header>
+  <nav class="levels" id="levels" aria-label="Fases"></nav>
+  <main id="main"></main>
+</div>
+<div class="sheet" id="sheet" hidden><div class="card"><button class="x" id="sx" type="button" aria-label="Fechar">✕</button><div id="sbody"></div></div></div>
+
+<script>
+/* ---------- helpers de desenho ---------- */
+function ring(cx,cy,n,rx,ry,dist,rot){
+  var out=[],i,a;
+  for(i=0;i<n;i++){a=(rot||0)+i*360/n;
+    out.push('<ellipse cx="'+cx+'" cy="'+(cy-dist)+'" rx="'+rx+'" ry="'+ry+'" transform="rotate('+a+' '+cx+' '+cy+')"/>');}
+  return out;
+}
+function petD(len,w){return 'M0 0 C '+(-w*.9)+' '+(-len*.2)+' '+(-w*1.1)+' '+(-len*.8)+' 0 '+(-len)+' C '+(w*1.1)+' '+(-len*.8)+' '+(w*.9)+' '+(-len*.2)+' 0 0Z'}
+function leafD(len,w){return 'M0 0 C '+w+' '+(-len*.3)+' '+w+' '+(-len*.7)+' 0 '+(-len)+' C '+(-w)+' '+(-len*.7)+' '+(-w)+' '+(-len*.3)+' 0 0Z'}
+function pet(cx,cy,len,w,a){
+  return '<path data-k="p" data-len="'+len+'" data-w="'+w+'" d="'+petD(len,w)+'" transform="translate('+cx+' '+cy+') rotate('+a+')"/>';
+}
+function pets(cx,cy,n,len,w,rot){var o=[],i;for(i=0;i<n;i++)o.push(pet(cx,cy,len,w,(rot||0)+i*360/n));return o;}
+function leaf(x,y,len,w,a){
+  return '<path data-k="l" data-len="'+len+'" data-w="'+w+'" d="'+leafD(len,w)+'" transform="translate('+x+' '+y+') rotate('+a+')"/>';
+}
+function dots(cx,cy,n,dist,r){var o=[],i,a;for(i=0;i<n;i++){a=i*2*Math.PI/n;o.push('<circle cx="'+(cx+dist*Math.sin(a)).toFixed(1)+'" cy="'+(cy-dist*Math.cos(a)).toFixed(1)+'" r="'+r+'"/>');}return o;}
+function circles(list,r){return list.map(function(p){return '<circle cx="'+p[0]+'" cy="'+p[1]+'" r="'+(p[2]||r)+'"/>'})}
+function star(x,y,r){return '<path d="M'+x+' '+(y-r)+' L'+(x+r*.3)+' '+(y-r*.3)+' L'+(x+r)+' '+y+' L'+(x+r*.3)+' '+(y+r*.3)+' L'+x+' '+(y+r)+' L'+(x-r*.3)+' '+(y+r*.3)+' L'+(x-r)+' '+y+' L'+(x-r*.3)+' '+(y-r*.3)+'Z"/>';}
+function cloud(x,y,k){
+  return ['<circle cx="'+(x-12*k)+'" cy="'+(y+4*k)+'" r="'+(10*k)+'"/>','<circle cx="'+x+'" cy="'+(y-2*k)+'" r="'+(14*k)+'"/>','<circle cx="'+(x+14*k)+'" cy="'+(y+4*k)+'" r="'+(10*k)+'"/>','<rect x="'+(x-12*k)+'" y="'+(y+4*k)+'" width="'+(26*k)+'" height="'+(10*k)+'" rx="'+(5*k)+'"/>'];
+}
+function tulipB(cx,cy,s){var t='transform="translate('+cx+' '+cy+') scale('+s+')"';
+  return ['<path '+t+' d="M0 0 C -22 -4 -28 -34 -17 -58 C -8 -44 -2 -26 0 0Z"/>','<path '+t+' d="M0 0 C 22 -4 28 -34 17 -58 C 8 -44 2 -26 0 0Z"/>'];}
+function tulipF(cx,cy,s){var t='transform="translate('+cx+' '+cy+') scale('+s+')"';
+  return ['<path '+t+' d="M-14 -2 C -23 -26 -10 -52 0 -66 C 10 -52 23 -26 14 -2 C 8 6 -8 6 -14 -2Z"/>'];}
+function tulipL(cx,cy,s){var t='transform="translate('+cx+' '+cy+') scale('+s+')"';
+  return ['<path '+t+' d="M-8 -10 C -12 -28 -6 -44 0 -56 C -1 -40 -1 -24 -5 -10Z"/>'];}
+var BG='<rect x="0" y="0" width="200" height="200"/>';
+
+/* ---------- fases ---------- */
+var LEVELS=[
+{ name:'Margarida', numbers:true, names:true, hints:99, peeks:2, penalty:false,
+  tip:'<b>Dica:</b> siga os números! Duas camadas de pétalas, miolo dourado.',
+  palette:[['#a8cfa0','verde-suave'],['#e3a008','dourado'],['#cfe3f1','azul-claro'],['#f27ea9','rosa'],['#6fae6a','verde'],['#ffffff','branco'],['#3f8f55','verde-escuro'],['#dfe7f3','cinza-azulado'],['#5fb06a','verde-folha'],['#9c6ade','roxo']],
+  regions:[
+   {id:'ceu',label:'Céu',color:'#cfe3f1',ns:1,pos:[20,20],shapes:[BG]},
+   {id:'nuvem',label:'Nuvem',color:'#ffffff',shapes:cloud(44,42,1)},
+   {id:'colinaT',label:'Colina de trás',color:'#a8cfa0',pos:[22,152],shapes:['<path d="M0 150 Q50 120 110 140 T200 128 L200 200 L0 200Z"/>']},
+   {id:'colinaF',label:'Colina da frente',color:'#6fae6a',pos:[72,190],shapes:['<path d="M0 172 Q60 150 120 168 T200 160 L200 200 L0 200Z"/>']},
+   {id:'flzs',label:'Florzinhas',color:'#ffffff',shapes:circles([[30,184],[52,177],[150,182],[172,172],[16,172],[184,186]],2.4)},
+   {id:'caule',label:'Caule',color:'#3f8f55',shapes:['<rect x="96.5" y="96" width="7" height="92" rx="3"/>']},
+   {id:'folhas',label:'Folhas',color:'#5fb06a',shapes:[leaf(100,178,38,10,-54),leaf(100,158,34,9,58),leaf(100,136,22,7,-42)]},
+   {id:'petT',label:'Pétalas de trás',color:'#dfe7f3',pos:[100,41],shapes:pets(100,80,16,38,6.5,11.25)},
+   {id:'petF',label:'Pétalas da frente',color:'#ffffff',pos:[100,58],shapes:pets(100,80,16,34,6,0)},
+   {id:'miolo',label:'Miolo',color:'#e3a008',pos:[100,80],shapes:['<circle cx="100" cy="80" r="12.5"/>']}
+  ]},
+{ name:'Rosa à noite', numbers:false, names:true, hints:6, peeks:2, penalty:true,
+  tip:'',
+  palette:[['#2d1b4e','ameixa'],['#a50f45','carmim'],['#2f7d5b','verde-escuro'],['#f48fb1','rosa-claro'],['#ffe9a8','dourado-claro'],['#3f9d6e','verde'],['#c9235a','rosa-escuro'],['#e0457b','rosa'],['#7a0f33','vinho'],['#5c0a28','vinho-escuro'],['#bfe9ff','azul-gelo'],['#4b2e83','roxo-escuro'],['#e63950','vermelho']],
+  regions:[
+   {id:'fundo',label:'Fundo',color:'#2d1b4e',ns:1,shapes:[BG]},
+   {id:'brilhos',label:'Luzinhas',color:'#ffe9a8',shapes:[star(28,38,5),star(172,28,6),star(164,122,4),star(36,128,4),star(150,172,5),star(52,190,3.5)]},
+   {id:'caule',label:'Caule',color:'#2f7d5b',shapes:['<path class="ln" d="M100 112 L100 198"/>']},
+   {id:'folhas',label:'Folhas',color:'#3f9d6e',shapes:[leaf(100,178,62,17,-50),leaf(100,152,56,16,52)]},
+   {id:'p1',label:'Pétalas de fora',color:'#a50f45',shapes:pets(100,86,8,44,21,0)},
+   {id:'p2',label:'Segunda camada',color:'#c9235a',shapes:pets(100,86,8,36,17,22.5)},
+   {id:'p3',label:'Terceira camada',color:'#e0457b',shapes:pets(100,86,7,27,14,10)},
+   {id:'p4',label:'Pétalas de dentro',color:'#f48fb1',shapes:pets(100,86,6,19,10,30)},
+   {id:'centro',label:'Centro',color:'#7a0f33',shapes:['<circle cx="100" cy="86" r="6"/>']},
+   {id:'espiral',label:'Miolinho',color:'#5c0a28',shapes:pets(100,86,5,9,4.5,15)},
+   {id:'gotas',label:'Orvalho',color:'#bfe9ff',shapes:['<circle cx="78" cy="62" r="3.5"/>','<circle cx="124" cy="104" r="3"/>']}
+  ]},
+{ name:'Tulipas', numbers:false, names:true, hints:5, peeks:2, penalty:true,
+  tip:'<b>Dica:</b> rosa, amarela e roxa. A pétala de trás é sempre mais escura, e cada uma tem um reflexo claro. Atrás, luzes suaves.',
+  palette:[['#e4efe6','névoa'],['#f4faf5','branco-esverdeado'],['#3d7f58','verde-escuro'],['#5da16f','verde-folha'],['#7fb069','verde-grama'],['#f783ac','rosa-claro'],['#d6336c','rosa-escuro'],['#f08c00','laranja-ouro'],['#ffd43b','amarelo'],['#7048e8','violeta'],['#9775fa','lilás'],['#fdf0f4','reflexo'],['#e03131','vermelho'],['#ff922b','laranja']],
+  regions:[
+   {id:'fundo',label:'Fundo',color:'#e4efe6',ns:1,shapes:[BG]},
+   {id:'luzes',label:'Luzes do fundo',color:'#f4faf5',pos:[44,40],shapes:circles([[44,40,22],[150,34,28],[176,108,15],[20,118,14],[112,16,11]])},
+   {id:'caules',label:'Caules',color:'#3d7f58',shapes:['<path class="ln" d="M58 174 Q56 138 58 102"/>','<path class="ln" d="M100 174 L100 88"/>','<path class="ln" d="M142 174 Q144 140 142 106"/>']},
+   {id:'folhas',label:'Folhas',color:'#5da16f',shapes:[leaf(100,178,96,14,-30),leaf(100,178,96,14,30),leaf(58,178,62,10,-18),leaf(142,178,62,10,18)]},
+   {id:'t1b',label:'Tulipa rosa (trás)',color:'#f783ac',shapes:tulipB(58,102,.95)},
+   {id:'t1f',label:'Tulipa rosa (frente)',color:'#d6336c',shapes:tulipF(58,102,.95)},
+   {id:'t2b',label:'Tulipa amarela (trás)',color:'#f08c00',shapes:tulipB(100,88,1.15)},
+   {id:'t2f',label:'Tulipa amarela (frente)',color:'#ffd43b',shapes:tulipF(100,88,1.15)},
+   {id:'t3b',label:'Tulipa roxa (trás)',color:'#7048e8',shapes:tulipB(142,106,.95)},
+   {id:'t3f',label:'Tulipa roxa (frente)',color:'#9775fa',shapes:tulipF(142,106,.95)},
+   {id:'reflexo',label:'Reflexos',color:'#fdf0f4',shapes:tulipL(58,102,.95).concat(tulipL(100,88,1.15),tulipL(142,106,.95))},
+   {id:'grama',label:'Grama',color:'#7fb069',shapes:['<path d="M0 172 Q25 160 50 170 T100 168 T150 170 T200 166 L200 200 L0 200Z"/>']}
+  ]},
+{ name:'Coruja da noite', numbers:false, names:true, hints:4, peeks:2, penalty:true,
+  tip:'<b>Dica:</b> noite com lua cheia e crateras. Corpo marrom médio, asas e orelhas escuras com peninhas, rosto mais claro e olhos âmbar.',
+  palette:[['#1e2257','azul-noite'],['#f5e8a8','luar'],['#e6d58a','cratera'],['#6b4226','marrom-galho'],['#4f9d69','verde-folha'],['#7a4e2a','marrom-escuro'],['#a9774a','marrom-médio'],['#5e3b20','marrom-café'],['#d8b98a','rosto'],['#ecd5a6','bege'],['#cfae78','bege-escuro'],['#ffffff','branco'],['#e8a317','âmbar'],['#151515','preto'],['#e2862a','laranja'],['#8d6238','marrom-claro']],
+  regions:[
+   {id:'ceu',label:'Céu',color:'#1e2257',ns:1,shapes:[BG]},
+   {id:'estrelas',label:'Estrelas',color:'#f5e8a8',shapes:[star(28,30,6),star(62,16,5),star(118,22,5),star(26,100,5),star(184,104,6)]},
+   {id:'lua',label:'Lua',color:'#f5e8a8',shapes:['<circle cx="160" cy="44" r="21"/>']},
+   {id:'crateras',label:'Crateras',color:'#e6d58a',shapes:['<circle cx="153" cy="38" r="4"/>','<circle cx="167" cy="52" r="3"/>','<circle cx="157" cy="54" r="2"/>']},
+   {id:'galho',label:'Galho',color:'#6b4226',shapes:['<rect x="8" y="170" width="184" height="12" rx="6"/>']},
+   {id:'folhinhas',label:'Folhinhas',color:'#4f9d69',shapes:[leaf(156,173,30,9,62),leaf(36,173,28,8,-62)]},
+   {id:'orelhas',label:'Orelhas',color:'#7a4e2a',shapes:['<path d="M54 76 L58 36 L90 62Z"/>','<path d="M146 76 L142 36 L110 62Z"/>']},
+   {id:'corpo',label:'Corpo',color:'#a9774a',shapes:['<ellipse cx="100" cy="112" rx="50" ry="60"/>']},
+   {id:'asas',label:'Asas',color:'#7a4e2a',shapes:['<ellipse cx="55" cy="126" rx="13" ry="34" transform="rotate(8 55 126)"/>','<ellipse cx="145" cy="126" rx="13" ry="34" transform="rotate(-8 145 126)"/>']},
+   {id:'penasAsas',label:'Peninhas das asas',color:'#5e3b20',shapes:circles([[52,110,5],[54,124,5],[56,138,5],[58,151,5],[148,110,5],[146,124,5],[144,138,5],[142,151,5]]).map(function(c){return c.replace('<circle','<ellipse').replace(/ r="5"/,' rx="6.5" ry="3.8"')})},
+   {id:'barriga',label:'Barriga',color:'#ecd5a6',shapes:['<ellipse cx="100" cy="140" rx="30" ry="32"/>']},
+   {id:'penas',label:'Peninhas da barriga',color:'#cfae78',shapes:['<ellipse cx="88" cy="125" rx="6.5" ry="4.5"/>','<ellipse cx="100" cy="125" rx="6.5" ry="4.5"/>','<ellipse cx="112" cy="125" rx="6.5" ry="4.5"/>','<ellipse cx="82" cy="139" rx="6.5" ry="4.5"/>','<ellipse cx="94" cy="139" rx="6.5" ry="4.5"/>','<ellipse cx="106" cy="139" rx="6.5" ry="4.5"/>','<ellipse cx="118" cy="139" rx="6.5" ry="4.5"/>','<ellipse cx="88" cy="153" rx="6.5" ry="4.5"/>','<ellipse cx="100" cy="153" rx="6.5" ry="4.5"/>','<ellipse cx="112" cy="153" rx="6.5" ry="4.5"/>']},
+   {id:'rosto',label:'Rosto',color:'#d8b98a',shapes:['<ellipse cx="80" cy="87" rx="23" ry="24"/>','<ellipse cx="120" cy="87" rx="23" ry="24"/>']},
+   {id:'olhos',label:'Olhos',color:'#ffffff',shapes:['<circle cx="80" cy="86" r="17"/>','<circle cx="120" cy="86" r="17"/>']},
+   {id:'iris',label:'Anel dos olhos',color:'#e8a317',shapes:['<circle cx="81" cy="87" r="11"/>','<circle cx="119" cy="87" r="11"/>']},
+   {id:'pupilas',label:'Pupilas',color:'#151515',shapes:['<circle cx="82" cy="88" r="6"/>','<circle cx="118" cy="88" r="6"/>']},
+   {id:'brilho',label:'Brilho',color:'#ffffff',shapes:['<circle cx="79" cy="84" r="2.3"/>','<circle cx="115" cy="84" r="2.3"/>']},
+   {id:'bico',label:'Bico',color:'#e2862a',shapes:['<path d="M100 94 C94 100 93 106 100 112 C107 106 106 100 100 94Z"/>']},
+   {id:'pes',label:'Pés',color:'#e2862a',shapes:['<ellipse cx="84" cy="172" rx="10" ry="4.5"/>','<ellipse cx="116" cy="172" rx="10" ry="4.5"/>']}
+  ]},
+{ name:'Girassol ao entardecer', numbers:false, names:false, hints:3, peeks:2, penalty:true,
+  tip:'<b>Dica:</b> céu de fim de tarde e três fileiras de pétalas, do laranja ao amarelo. O miolo tem dois tons de marrom e sementinhas claras.',
+  palette:[['#f8dcae',''],['#ffeec2',''],['#a8b56a',''],['#6f8f3e',''],['#4a7c2f',''],['#6a9f3a',''],['#9cc66a',''],['#e08e00',''],['#f5b700',''],['#ffd43b',''],['#7a4a1d',''],['#4a2c12',''],['#d9a35f',''],['#ffb703',''],['#8a5a2b','']],
+  regions:[
+   {id:'ceu',label:'Céu',color:'#f8dcae',ns:1,shapes:[BG]},
+   {id:'sol',label:'Sol',color:'#ffeec2',shapes:['<circle cx="160" cy="40" r="22"/>']},
+   {id:'colinaT',label:'Colina de trás',color:'#a8b56a',shapes:['<path d="M0 150 Q55 124 115 144 T200 134 L200 200 L0 200Z"/>']},
+   {id:'colinaF',label:'Colina da frente',color:'#6f8f3e',shapes:['<path d="M0 172 Q60 150 120 168 T200 160 L200 200 L0 200Z"/>']},
+   {id:'caule',label:'Caule',color:'#4a7c2f',shapes:['<rect x="96.5" y="96" width="7" height="92" rx="3"/>']},
+   {id:'folhas',label:'Folhas',color:'#6a9f3a',shapes:[leaf(100,180,44,13,-56),leaf(100,154,40,12,58)]},
+   {id:'nervuras',label:'Nervuras',color:'#9cc66a',shapes:[leaf(100,180,36,4,-56),leaf(100,154,33,4,58)]},
+   {id:'petT',label:'Pétalas de trás',color:'#e08e00',shapes:pets(100,74,18,44,8.5,10)},
+   {id:'petM',label:'Pétalas do meio',color:'#f5b700',shapes:pets(100,74,18,38,8,5)},
+   {id:'petF',label:'Pétalas da frente',color:'#ffd43b',shapes:pets(100,74,18,32,7,0)},
+   {id:'miolo',label:'Miolo',color:'#7a4a1d',shapes:['<circle cx="100" cy="74" r="19"/>']},
+   {id:'miolo2',label:'Centro do miolo',color:'#4a2c12',shapes:['<circle cx="100" cy="74" r="11"/>']},
+   {id:'sementes',label:'Sementinhas',color:'#d9a35f',shapes:dots(100,74,10,15,1.8)}
+  ]},
+{ name:'Buquê de jardim', numbers:false, names:false, hints:3, peeks:2, penalty:true,
+  tip:'<b>Dica:</b> cinco flores (rosa, amarela, violeta, coral e rosa-clara), folhinhas redondas azul-esverdeadas, florzinhas brancas no alto e um vaso azul com faixas douradas.',
+  palette:[['#e9e2f2',''],['#8a5a3b',''],['#3f7f58',''],['#7fb7a4',''],['#ffffff',''],['#284b8f',''],['#d4a63a',''],['#e7517a',''],['#f48fb1',''],['#f2a900',''],['#ffd45c',''],['#6c4bd6',''],['#a58bf0',''],['#ff8a5c',''],['#f7c6d9',''],['#7a4a1d',''],['#3d8fd1',''],['#e63950','']],
+  regions:[
+   {id:'parede',label:'Parede',color:'#e9e2f2',ns:1,shapes:[BG]},
+   {id:'mesa',label:'Mesa',color:'#8a5a3b',shapes:['<rect x="0" y="184" width="200" height="16"/>']},
+   {id:'gip',label:'Florzinhas brancas',color:'#ffffff',shapes:circles([[24,70],[30,60],[18,82],[176,70],[170,60],[182,82],[100,18],[88,24],[112,24],[52,36],[148,36]],3)},
+   {id:'caules',label:'Caules',color:'#3f7f58',shapes:['<path class="ln" d="M100 146 Q84 116 62 86"/>','<path class="ln" d="M100 146 L100 58"/>','<path class="ln" d="M100 146 Q116 116 140 86"/>','<path class="ln" d="M100 146 Q64 134 38 116"/>','<path class="ln" d="M100 146 Q136 134 162 116"/>']},
+   {id:'euc',label:'Folhinhas redondas',color:'#7fb7a4',shapes:circles([[76,122],[86,132],[124,122],[114,132],[92,104],[108,104],[66,128],[134,128]],5)},
+   {id:'vaso',label:'Vaso',color:'#284b8f',shapes:['<path d="M78 140 C66 152 66 172 74 186 L126 186 C134 172 134 152 122 140 Z"/>']},
+   {id:'faixa',label:'Faixas douradas',color:'#d4a63a',shapes:['<rect x="70" y="154" width="60" height="5"/>','<rect x="71" y="170" width="58" height="5"/>']},
+   {id:'D',label:'Flor coral',color:'#ff8a5c',shapes:pets(36,114,6,15,7,0)},
+   {id:'E',label:'Flor rosa-clara',color:'#f7c6d9',shapes:pets(164,114,6,15,7,30)},
+   {id:'Ab',label:'Flor rosa (trás)',color:'#e7517a',shapes:pets(62,82,8,26,11,0)},
+   {id:'Af',label:'Flor rosa (frente)',color:'#f48fb1',shapes:pets(62,82,8,18,8,22.5)},
+   {id:'Bb',label:'Flor amarela (trás)',color:'#f2a900',shapes:pets(100,52,8,26,11,0)},
+   {id:'Bf',label:'Flor amarela (frente)',color:'#ffd45c',shapes:pets(100,52,8,18,8,22.5)},
+   {id:'Cb',label:'Flor violeta (trás)',color:'#6c4bd6',shapes:pets(138,82,8,26,11,0)},
+   {id:'Cf',label:'Flor violeta (frente)',color:'#a58bf0',shapes:pets(138,82,8,18,8,22.5)},
+   {id:'miolos',label:'Miolos',color:'#7a4a1d',shapes:circles([[62,82],[100,52],[138,82],[36,114],[164,114]],5.5)}
+  ]}
+];
+/* Segunda versão de cada fase: outras cores e desenho espelhado */
+var ALT=[
+ {ceu:['#f6dcc0','pêssego'],petT:['#f7c1d0','rosa-bebê'],petF:['#fde4ec','rosa-névoa'],miolo:['#c0561a','ferrugem']},
+ {fundo:['#12363f','petróleo'],p1:['#d98a00','âmbar'],p2:['#eaa21a','dourado'],p3:['#f2b632','amarelo-ouro'],p4:['#ffe08a','amarelo-claro'],centro:['#8a4b00','caramelo'],espiral:['#5e3300','café']},
+ {fundo:['#efe6f5','lavanda'],t1b:['#ffa94d','laranja-claro'],t1f:['#f76707','laranja'],t2b:['#c92a2a','vermelho-escuro'],t2f:['#ff6b6b','vermelho-claro'],t3b:['#1c7ed6','azul'],t3f:['#74c0fc','azul-claro']},
+ {ceu:['#3b1f4a','ameixa-noite'],corpo:['#d9d4cc','cinza-claro'],asas:['#a8a39a','cinza'],orelhas:['#a8a39a','cinza'],penasAsas:['#7e7a72','cinza-escuro'],rosto:['#f3efe8','branco-gelo'],barriga:['#fbf9f4','branco-neve'],penas:['#e2ddd2','cinza-névoa'],iris:['#f5c518','amarelo']},
+ {ceu:['#bfe0f3','azul-céu'],sol:['#fff4c9','sol-claro'],petT:['#c2410c','laranja-queimado'],petM:['#ea7317','laranja'],petF:['#fbbf24','âmbar-claro'],colinaT:['#8fbf6a','verde-claro']},
+ {parede:['#e3efe7','menta'],Ab:['#5f3dc4','roxo-escuro'],Af:['#b197fc','lilás'],Bb:['#e8590c','laranja-queimado'],Bf:['#ffa94d','laranja-claro'],Cb:['#e64980','rosa-pink'],Cf:['#faa2c1','rosa-claro'],D:['#ffd43b','amarelo'],E:['#74c0fc','azul-claro'],vaso:['#2b8a3e','verde-vaso']}
+];
+function buildLevel(i,v){
+  var B=LEVELS[i];
+  if(!v)return Object.assign({},B,{mirror:false});
+  var A=ALT[i],names={},used={},origUsed={},fresh=[],pal=[],seen={};
+  var regs=B.regions.map(function(r){var c=A[r.id];return Object.assign({},r,{color:c?c[0]:r.color})});
+  B.palette.forEach(function(p){names[p[0]]=p[1]});
+  Object.keys(A).forEach(function(k){names[A[k][0]]=A[k][1]});
+  regs.forEach(function(r){used[r.color]=1});
+  B.regions.forEach(function(r){origUsed[r.color]=1});
+  Object.keys(used).forEach(function(c){if(!origUsed[c]&&fresh.indexOf(c)<0)fresh.push(c)});
+  B.palette.forEach(function(p){
+    if(used[p[0]]||!origUsed[p[0]])pal.push(p);
+    else if(fresh.length){var c=fresh.shift();pal.push([c,names[c]])}
+  });
+  fresh.forEach(function(c){pal.push([c,names[c]])});
+  pal=pal.filter(function(p){if(seen[p[0]])return false;seen[p[0]]=1;return true});
+  return Object.assign({},B,{regions:regs,palette:pal,mirror:true,tip:'Desenho novo! As cores mudaram, olhe bem o modelo.'});
+}
+
+/* ---------- textos curtos das dicas (cabem sem rolar) ---------- */
+var TIPS=[
+ 'Siga os números das cores! Pétalas brancas, miolo dourado, céu azul-claro.',
+ 'Rosa de quatro tons: carmim por fora, depois rosa, rosa-claro e centro vinho.',
+ 'Rosa, amarela e roxa. A pétala de trás é mais escura; cada uma tem um reflexo claro.',
+ 'Corpo marrom médio, asas e orelhas mais escuras, rosto claro e olhos âmbar.',
+ 'Pétalas do laranja ao amarelo e miolo de dois tons de marrom.',
+ 'Cinco flores, folhinhas redondas azul-esverdeadas e vaso azul com faixas douradas.'
+];
+LEVELS.forEach(function(L,i){L.tip=TIPS[i]});
+
+/* ---------- estado ---------- */
+var S={lv:0,v:0,L:null,note:'',paint:{},hist:[],sel:null,hintsLeft:0,peeksLeft:0,armed:false,used:{h:0,p:0}};
+var BEST=load();
+function load(){try{return JSON.parse(localStorage.getItem('pinta-vania')||'{}')}catch(e){return {}}}
+function save(){try{localStorage.setItem('pinta-vania',JSON.stringify(BEST))}catch(e){}}
+function $(s,r){return (r||document).querySelector(s)}
+function el(h){var d=document.createElement('div');d.innerHTML=h.trim();return d.firstChild}
+
+/* ---------- desenho svg ---------- */
+var DEFS='<defs><linearGradient id="sp" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".34"/><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".24"/></linearGradient>'+
+ '<radialGradient id="rad" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".26"/></radialGradient>'+
+ '<linearGradient id="lin" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#000" stop-opacity=".2"/></linearGradient>'+
+ '<radialGradient id="vg" cx=".5" cy=".5" r=".75"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".24"/></radialGradient></defs>';
+function attr(s,n){var m=new RegExp(' '+n+'="([^"]*)"').exec(s);return m?m[1]:''}
+function shade(s){
+  var k=attr(s,'data-k'),tr=attr(s,'transform'),T=tr?' transform="'+tr+'"':'',len=+attr(s,'data-len'),w=+attr(s,'data-w'),o='';
+  if(k==='p'){
+    o+='<path class="ov" fill="url(#sp)" d="'+petD(len,w)+'"'+T+'/>';
+    o+='<path class="hl" d="M0 '+(-len*.12)+' C '+(-w*.6)+' '+(-len*.3)+' '+(-w*.7)+' '+(-len*.7)+' '+(-w*.1)+' '+(-len*.92)+' C '+(-w*.25)+' '+(-len*.68)+' '+(-w*.2)+' '+(-len*.4)+' 0 '+(-len*.12)+'Z"'+T+'/>';
+    o+='<path class="vn" d="M0 '+(-len*.1)+' L0 '+(-len*.8)+' M0 '+(-len*.3)+' Q '+(w*.35)+' '+(-len*.45)+' '+(w*.55)+' '+(-len*.62)+' M0 '+(-len*.3)+' Q '+(-w*.35)+' '+(-len*.45)+' '+(-w*.55)+' '+(-len*.62)+'"'+T+'/>';
+  }else if(k==='l'){
+    o+='<path class="ov" fill="url(#sp)" d="'+leafD(len,w)+'"'+T+'/>';
+    var d='M0 '+(-len*.04)+' L0 '+(-len*.92),t;
+    [.28,.46,.64].forEach(function(t){d+=' M0 '+(-len*t)+' L '+(w*.62)+' '+(-len*(t+.13))+' M0 '+(-len*t)+' L '+(-w*.62)+' '+(-len*(t+.13))});
+    o+='<path class="vn" d="'+d+'"'+T+'/>';
+  }else{
+    var tag=/^<(\w+)/.exec(s)[1];
+    if(tag==='circle'||tag==='ellipse'){var r=+attr(s,'r')||Math.min(+attr(s,'rx'),+attr(s,'ry'));if(r>=4)o+=s.replace(/^<(\w+)/,'<$1 class="ov" fill="url(#rad)"')}
+    else o+=s.replace(/^<(\w+)/,'<$1 class="ov" fill="url(#lin)"');
+  }
+  return o;
+}
+function svgFor(L,colors,live){
+  var out='<svg class="art'+(live?' live':'')+'" viewBox="0 0 200 200" role="img" aria-label="'+L.name+'">'+DEFS+(L.mirror?'<g transform="translate(200 0) scale(-1 1)">':'');
+  L.regions.forEach(function(r){
+    out+='<g data-r="'+r.id+'">';
+    r.shapes.forEach(function(s){
+      var c=colors&&colors[r.id], isLn=s.indexOf('class="ln"')>-1;
+      var st=c?(isLn?'style="stroke:'+c+'"':'style="fill:'+c+'"'):'';
+      if(isLn){out+=s.replace('<path','<path '+st);if(live)out+=s.replace('class="ln"','class="hit wide"');}
+      else{
+        var cls='sh'+(r.ns?' ns':'');out+=s.replace(/^<(\w+)/,'<$1 class="'+cls+'" '+st);
+        if(!r.ns){out+=shade(s);if(live)out+=s.replace(/^<(\w+)/,'<$1 class="hit"');}
+      }
+    });
+    out+='</g>';
+  });
+  return out+(L.mirror?'</g>':'')+'<rect class="ov" width="200" height="200" fill="url(#vg)"/><g id="badges" pointer-events="none"></g></svg>';
+}
+
+/* ---------- folha de baixo (prêmios, detalhes) ---------- */
+function openSheet(html){$('#sbody').innerHTML=html;$('#sheet').hidden=false;$('#sx').focus()}
+function closeSheet(){$('#sheet').hidden=true}
+$('#sx').onclick=closeSheet;
+$('#sheet').addEventListener('click',function(e){if(e.target===this)closeSheet()});
+document.addEventListener('keydown',function(e){if(e.key==='Escape')closeSheet()});
+
+/* ---------- prêmios ---------- */
+var PRIZES=[{pts:150,t:'Sobremesa à escolha da Vânia',i:'🍰'},{pts:300,t:'Noite de pizza e filme',i:'🍕'},{pts:450,t:'Jantar fora, só os dois',i:'🍷'},{pts:540,t:'Passeio surpresa',i:'🎁'}];
+function totalPts(){var t=0;Object.keys(BEST).forEach(function(k){t+=BEST[k]});return t}
+function nextPrize(t){var n=null;PRIZES.forEach(function(p){if(!n&&t<p.pts)n=p});return n}
+function renderPts(){
+  var t=totalPts(),n=nextPrize(t);
+  $('#total').innerHTML='<b>⭐ '+t+'</b><small>'+(n?'🎁 faltam '+(n.pts-t):'🎉 todos os prêmios')+'</small>';
+}
+$('#total').onclick=function(){
+  var t=totalPts(),n=nextPrize(t),prev=0;PRIZES.forEach(function(p){if(t>=p.pts)prev=p.pts});
+  var pct=n?Math.round((t-prev)/(n.pts-prev)*100):100;
+  openSheet('<h3>Seus prêmios</h3><div><b>'+t+' pontos</b>'+(n?' · próximo: '+n.i+' '+n.t+' (faltam '+(n.pts-t)+')':' · você ganhou todos!')+'</div><div class="pbig"><i style="width:'+pct+'%"></i></div><ul class="plist">'+
+   PRIZES.map(function(p){var g=t>=p.pts;return '<li class="'+(g?'got':'lock')+'"><span>'+p.i+'</span><span>'+p.t+'</span><span>'+(g?'✔ ganhou':p.pts+' pts')+'</span></li>'}).join('')+'</ul>');
+};
+
+/* ---------- fases ---------- */
+function renderLevels(){
+  var n=$('#levels');n.innerHTML='';
+  LEVELS.forEach(function(L,i){
+    var b=BEST[i]||0, stars=b>=90?3:b>=70?2:b>=45?1:0;
+    var s='';for(var k=0;k<3;k++)s+=k<stars?'★':'☆';
+    var open=i===0||BEST[i-1]!==undefined;
+    var btn=el('<button class="lv" type="button"><b>'+(open?(i+1):'🔒')+'</b><span class="st">'+(open?(BEST[i]!==undefined?s:''):'')+'</span></button>');
+    btn.setAttribute('aria-label','Fase '+(i+1)+', '+L.name+(open?'':', bloqueada'));
+    btn.disabled=!open;
+    if(i===S.lv)btn.setAttribute('aria-current','true');
+    btn.onclick=function(){startLevel(i)};
+    n.appendChild(btn);
+  });
+  renderPts();
+}
+function startLevel(i,v){
+  var L=buildLevel(i,v||0);
+  S={lv:i,v:v||0,L:L,note:'',paint:{},hist:[],sel:L.palette[0][0],hintsLeft:L.hints,peeksLeft:L.peeks,armed:false,used:{h:0,p:0}};
+  renderLevels();renderGame();
+}
+
+function renderGame(){
+  var L=S.L, m=$('#main');
+  m.innerHTML='';
+  var stage=el('<section class="stage"><div class="top"><h2>'+L.name+'</h2><small id="cnt"></small></div><div class="pbar"><i id="pb" style="width:0"></i></div><div class="msg" id="msg" role="status"></div><div class="artbox" id="art"></div><p class="tipl"><b>Dica:</b> '+L.tip+'</p></section>');
+  stage.querySelector('#art').innerHTML=svgFor(L,S.paint,true);
+  m.appendChild(stage);
+  var pal=el('<div class="pal" role="group" aria-label="Cores"></div>');
+  L.palette.forEach(function(p,i){
+    var b=el('<button class="sw" type="button" aria-pressed="false" data-c="'+p[0]+'" style="background:'+p[0]+'"></button>');
+    b.setAttribute('aria-label','Cor '+(i+1)+(L.names&&p[1]?' '+p[1]:''));
+    if(L.names&&p[1])b.title=p[1];
+    if(L.numbers){b.textContent=i+1;b.style.color=lum(p[0])>.55?'#2b1a3a':'#fff'}
+    b.onclick=function(){S.sel=p[0];S.armed=false;S.note='';refresh()};
+    pal.appendChild(b);
+  });
+  m.appendChild(pal);
+  m.appendChild(el('<div class="tools"><button class="t" id="bh" type="button" aria-pressed="false"><span>💡 Dica</span><small id="ch"></small></button><button class="t" id="bp" type="button"><span>👁 Espiar</span><small id="cp"></small></button><button class="t" id="bu" type="button"><span>↶ Voltar</span><small>desfaz</small></button><button class="t" id="bc" type="button"><span id="bct">↺ Limpar</span><small id="bcs">tudo</small></button></div>'));
+  m.appendChild(el('<button class="go" id="fin" type="button">Terminar</button>'));
+  $('#bh').onclick=function(){if(S.hintsLeft>0){S.armed=!S.armed;S.note='';refresh()}};
+  $('#bp').onclick=peek;
+  $('#bu').onclick=function(){
+    var h=S.hist.pop();if(!h)return;
+    if(h.prev)S.paint[h.id]=h.prev;else delete S.paint[h.id];
+    S.armed=false;S.note='';redrawArt();refresh();
+  };
+  var clr=0;
+  $('#bc').onclick=function(){
+    if(!clr){clr=1;$('#bct').textContent='De novo?';$('#bcs').textContent='toque 2x';setTimeout(function(){clr=0;var a=$('#bct');if(a){a.textContent='↺ Limpar';$('#bcs').textContent='tudo'}},3000);return}
+    clr=0;$('#bct').textContent='↺ Limpar';$('#bcs').textContent='tudo';
+    S.paint={};S.hist=[];S.armed=false;S.note='';redrawArt();refresh();
+  };
+  $('#fin').onclick=finish;
+  $('#art').addEventListener('click',onArt);
+  placeBadges();refresh();
+}
+function lum(h){var r=parseInt(h.substr(1,2),16),g=parseInt(h.substr(3,2),16),b=parseInt(h.substr(5,2),16);return(.299*r+.587*g+.114*b)/255}
+function redrawArt(){var L=S.L;$('#art').innerHTML=svgFor(L,S.paint,true);placeBadges()}
+
+function placeBadges(){
+  var L=S.L;if(!L.numbers)return;
+  var g=$('#badges');g.innerHTML='';
+  var sv=$('svg.live'),c=sv.getBoundingClientRect(),k=Math.min(c.width,c.height)/200,ox=(c.width-200*k)/2,oy=(c.height-200*k)/2;
+  L.regions.forEach(function(r){
+    if(S.paint[r.id])return;
+    var idx=-1;L.palette.forEach(function(p,i){if(p[0]===r.color)idx=i});
+    var x,y;
+    if(r.pos){x=L.mirror?200-r.pos[0]:r.pos[0];y=r.pos[1]}else{
+      var a=$('g[data-r="'+r.id+'"] > *').getBoundingClientRect();
+      x=(a.left+a.width/2-c.left-ox)/k;y=(a.top+a.height/2-c.top-oy)/k;
+    }
+    g.insertAdjacentHTML('beforeend','<g class="badge"><circle cx="'+x+'" cy="'+y+'" r="8"/><text x="'+x+'" y="'+y+'">'+(idx+1)+'</text></g>');
+  });
+}
+
+function refresh(){
+  var L=S.L, n=0, tot=L.regions.length, selName='';
+  L.regions.forEach(function(r){if(S.paint[r.id])n++});
+  L.palette.forEach(function(p,i){if(p[0]===S.sel)selName=L.names&&p[1]?p[1]:'a cor '+(i+1)});
+  $('#cnt').textContent=n+' de '+tot+' partes';
+  $('#pb').style.width=Math.round(n/tot*100)+'%';
+  var msg=$('#msg');
+  if(S.armed){msg.textContent='💡 Toque na parte que você quer saber a cor';msg.className='msg hot'}
+  else if(S.note){msg.textContent=S.note;msg.className='msg hot'}
+  else if(n>=tot){msg.textContent='✔ Tudo pintado! Toque em Terminar';msg.className='msg hot'}
+  else{msg.textContent='Cor: '+selName+' · toque no desenho';msg.className='msg'}
+  var f=$('#fin');f.disabled=n<tot;f.classList.toggle('ready',n>=tot);
+  f.textContent=n<tot?'Faltam '+(tot-n)+(tot-n===1?' parte':' partes')+' para terminar':'✔ Terminar e ver minha nota';
+  document.querySelectorAll('.sw').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.c===S.sel))});
+  var bh=$('#bh');bh.setAttribute('aria-pressed',String(S.armed));
+  bh.disabled=S.hintsLeft<=0;
+  $('#ch').textContent=S.armed?'toque numa parte':(L.hints>50?'à vontade':S.hintsLeft+' restantes');
+  $('#bu').disabled=!S.hist.length;
+  $('#bp').disabled=S.peeksLeft<=0;
+  $('#cp').textContent=S.peeksLeft+(S.peeksLeft===1?' piscada':' piscadas');
+}
+
+function onArt(e){
+  var g=e.target.closest('g[data-r]');if(!g)return;
+  var L=S.L, id=g.dataset.r, reg=L.regions.filter(function(r){return r.id===id})[0];
+  if(S.armed){
+    S.armed=false;S.hintsLeft--;S.used.h++;
+    g.classList.add('flash');
+    document.querySelectorAll('.sw').forEach(function(b){
+      if(b.dataset.c===reg.color){b.classList.add('pulse');setTimeout(function(){b.classList.remove('pulse')},2600)}
+    });
+    setTimeout(function(){g.classList.remove('flash')},2600);
+    S.note='👇 A cor certa está piscando nas cores';setTimeout(function(){S.note='';if($('#msg'))refresh()},3000);
+    refresh();return;
+  }
+  S.hist.push({id:id,prev:S.paint[id]});
+  S.paint[id]=S.sel;
+  paintG(g,S.sel);
+  if(L.numbers)placeBadges();
+  refresh();
+}
+function paintG(g,c){
+  Array.prototype.forEach.call(g.children,function(s){
+    if(s.classList.contains('ln'))s.style.stroke=c;else s.style.fill=c;
+  });
+}
+
+function peek(){
+  var L=S.L;if(S.peeksLeft<=0)return;
+  S.peeksLeft--;S.used.p++;refresh();
+  var tgt={};L.regions.forEach(function(r){tgt[r.id]=r.color});
+  var p=el('<div class="peek"><p>Olha rápido!</p><div class="artbox">'+svgFor(L,tgt,false)+'</div></div>');
+  $('.stage').appendChild(p);
+  setTimeout(function(){p.remove()},1000);
+}
+
+/* ---------- nota ---------- */
+function rgb(h){return[parseInt(h.substr(1,2),16),parseInt(h.substr(3,2),16),parseInt(h.substr(5,2),16)]}
+function sim(a,b){
+  if(a===b)return 1;
+  var x=rgb(a),y=rgb(b),d=Math.sqrt(Math.pow(x[0]-y[0],2)+Math.pow(x[1]-y[1],2)+Math.pow(x[2]-y[2],2));
+  return Math.max(0,.55-d/300);
+}
+function finish(){
+  var L=S.L, tgt={}, tot=0, rows=[];
+  L.regions.forEach(function(r){
+    tgt[r.id]=r.color;var s=sim(S.paint[r.id],r.color);tot+=s;
+    rows.push({label:r.label,mine:S.paint[r.id],want:r.color,w:s>=.999?'ok':s>=.3?'near':'bad'});
+  });
+  var raw=Math.round(tot/L.regions.length*100);
+  var pen=L.penalty?S.used.h*2+S.used.p*3:0;
+  var score=Math.max(0,raw-pen), stars=score>=90?3:score>=70?2:score>=45?1:0;
+  BEST[S.lv]=Math.max(score,BEST[S.lv]||0);save();
+  renderLevels();
+  var msg=['Vamos tentar de novo? Use as dicas, Vânia.','Bom começo! Dá para chegar mais perto do modelo.','Muito bom! Quase igual ao modelo.','Perfeito, Vânia! Ficou idêntico ao modelo.'][stars];
+  var st='';for(var k=0;k<3;k++)st+=k<stars?'★':'<i>★</i>';
+  var last=S.lv===LEVELS.length-1, t=totalPts(), np=nextPrize(t), okN=rows.filter(function(r){return r.w==='ok'}).length;
+  var m=$('#main');
+  m.innerHTML='<div class="res"><div class="pair"><figure><div class="artbox">'+svgFor(L,S.paint,false)+'</div><figcaption>Seu quadro</figcaption></figure><figure><div class="artbox">'+svgFor(L,tgt,false)+'</div><figcaption>Modelo</figcaption></figure></div>'+
+   '<div class="score"><div class="row"><div class="stars" aria-label="'+stars+' de 3 estrelas">'+st+'</div><div class="n">'+score+'<small>/100</small></div></div><p>'+msg+'</p>'+
+   '<div class="pen">Cores certinhas: '+okN+' de '+rows.length+(pen?' · ajudas: -'+pen:'')+' · ⭐ '+t+' pts'+(np?' · 🎁 faltam '+(np.pts-t):'')+'</div></div>'+
+   (last?'':'<div class="msg hot">🔓 Fase '+(S.lv+2)+' liberada!</div>')+
+   '<button class="go" id="nx" type="button">'+(last?'Voltar para a fase 1':'Ir para a fase '+(S.lv+2)+' ▶')+'</button>'+
+   '<button class="go alt" id="rp" type="button">🔄 Outro desenho desta fase</button></div>';
+  $('#nx').onclick=function(){startLevel(last?0:S.lv+1)};
+  $('#rp').onclick=function(){startLevel(S.lv,S.v?0:1)};
+}
+
+(function(){var i=0;while(i<LEVELS.length-1&&BEST[i]!==undefined)i++;startLevel(i)})();
+</script>
