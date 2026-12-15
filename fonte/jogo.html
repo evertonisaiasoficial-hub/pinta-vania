@@ -64,6 +64,7 @@ input{-webkit-user-select:text;user-select:text;font:700 18px var(--body);color:
 .abas{display:flex;gap:8px;width:100%;max-width:460px}
 .abas button{flex:1;border:2px solid var(--line);background:#fff;border-radius:14px;padding:10px;font:600 1.05rem var(--display)}
 .abas button[aria-current=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+#rel{border:0;background:none;color:var(--muted);font:700 .85rem var(--body);text-decoration:underline;padding:12px;flex:none}
 .vazio{grid-column:1/-1;text-align:center;color:var(--muted);font-weight:700;padding:30px 10px}
 #tempo.estourou{color:#fff;background:#96183a;border-color:#96183a}
 #pular{position:absolute;right:12px;bottom:12px}
@@ -79,6 +80,7 @@ input{-webkit-user-select:text;user-select:text;font:700 18px var(--body);color:
   <div class="nivel" id="nivel"></div>
   <div class="abas"><button type="button" id="a0">🎨 Desenhos</button><button type="button" id="a1">🖼 Galeria</button></div>
   <div class="cards" id="cards"></div>
+  <button type="button" id="rel">🐞 Deu problema? Enviar relatório</button>
 </section>
 <section class="tela" id="jogo" hidden>
   <div id="mesa">
@@ -101,7 +103,17 @@ input{-webkit-user-select:text;user-select:text;font:700 18px var(--body);color:
 
 <script>
 'use strict';
-var VERSAO='2026-12-15.8';
+var VERSAO='2026-12-15.9';
+/* ---------- registro do que acontece, para achar bug (fica só neste celular até enviar) ---------- */
+var LOG=(function(){try{return JSON.parse(localStorage.getItem('pv2log'))||[]}catch(e){return []}})(),logT=0;
+function salvaLog(){clearTimeout(logT);logT=0;try{localStorage.setItem('pv2log',JSON.stringify(LOG))}catch(e){LOG=LOG.slice(-500)}}
+function log(o){
+  o.h=new Date().toLocaleString('pt-BR');LOG.push(o);if(LOG.length>2000)LOG=LOG.slice(-1500);
+  if(!logT)logT=setTimeout(salvaLog,800);
+}
+window.addEventListener('error',function(e){log({ev:'ERRO',msg:String(e.message),linha:e.lineno,col:e.colno});salvaLog()});
+window.addEventListener('unhandledrejection',function(e){log({ev:'ERRO',msg:String(e.reason)});salvaLog()});
+window.addEventListener('pagehide',salvaLog);
 var FASES=/*FASES*/[];
 var W=1000,H=1400;
 var $=function(s){return document.querySelector(s)};
@@ -171,6 +183,7 @@ function cartao(titulo,legenda,desenho,acao,travado){
   b.onclick=acao;$('#cards').appendChild(b);desenho(c);
 }
 function inicio(){
+  log({ev:'inicio'});
   G=null;ver=null;$('#veu').hidden=true;$('#jogo').hidden=true;$('#jogo').classList.remove('ver');$('#pular').hidden=true;$('#home').hidden=false;
   var total=0;SAVE.galeria.forEach(function(q){total+=q.pts});
   var n=1+Math.floor(Math.sqrt(total/1500)),de=1500*(n-1)*(n-1),ate=1500*n*n;
@@ -240,6 +253,7 @@ function novaPartida(i){
 }
 function abrir(i){
   var F=FASES[i];
+  log({ev:'abriu',desenho:F.nome});
   var J=SAVE.jogo[i]||(SAVE.jogo[i]=novaPartida(i));
   G={i:i,F:F,J:J,feitas:new Set(J.pint),cor:-1,rodando:false,ultimo:0,ult:0};
   gravar();
@@ -258,7 +272,7 @@ function paleta(){
     b.style.setProperty('--p',((ok[c]||0)/tot[c]*360)+'deg');
     b.innerHTML='<span style="background:'+hex+';color:'+(escuro(hex)?'#fff':'#2b1a3a')+'">'+(c+1)+'</span>';
     b.setAttribute('aria-pressed','false');b.setAttribute('aria-label','Cor '+(c+1));
-    b.onclick=function(){escolhe(c)};
+    b.onclick=function(){log({ev:'cor',n:c+1});escolhe(c)};
     box.appendChild(b);
   });
   if(G.cor<0||(ok[G.cor]||0)>=tot[G.cor]){var f=box.querySelector('button');G.cor=f?+f.dataset.c:-1}
@@ -288,6 +302,8 @@ function toca(x,y){
     k=em(ax+voltas[v][0]*q/view.s,ay+voltas[v][1]*q/view.s);
     if(k>=0&&P[k].c===G.cor&&!G.feitas.has(k)){achou=k;break}
   }
+  log({ev:'toque',tela:[Math.round(x),Math.round(y)],desenho:[Math.round(ax),Math.round(ay)],zoom:+(view.s/view.min).toFixed(1),escolhido:G.cor+1,
+    parte:direto,numero:direto>=0?P[direto].c+1:null,resultado:achou>=0?'pintou '+achou:direto<0?'fora':G.feitas.has(direto)?'ja pintada':'numero errado'});
   if(achou<0){
     if(direto>=0&&!G.feitas.has(direto)){G.J.seq=0;aviso('Esse é o '+(P[direto].c+1))}
     return;
@@ -320,6 +336,7 @@ function pinta(k,x,y){
 function venceu(){
   var J=G.J,i=G.i,sobra=Math.round(J.t),noTempo=J.t>=0;
   G.rodando=false;
+  log({ev:'terminou',desenho:G.F.nome,sobra:sobra});
   var ajuste=noTempo?sobra*20:sobra*5,pts=Math.max(100,J.pts+ajuste);
   var est=noTempo?3:-J.t<=J.base*.25?2:1;
   var guarda=noTempo?Math.min(60,15+Math.round(sobra*.3)):0;
@@ -353,6 +370,23 @@ function dialogo(html,botoes){
   });
   $('#veu').hidden=false;
 }
+function relatorio(){
+  var jogos=Object.keys(SAVE.jogo).map(function(i){
+    var F=FASES[i],feitas=new Set(SAVE.jogo[i].pint),falta=[];
+    F.partes.forEach(function(p,k){if(!feitas.has(k))falta.push([k,p.c+1,p.lab[0].x,p.lab[0].y,p.lab[0].r])});
+    return {desenho:F.nome,feitas:feitas.size,total:F.partes.length,tempo:Math.round(SAVE.jogo[i].t),falta:falta};
+  });
+  return JSON.stringify({app:'pinta-vania',versao:VERSAO,gerado:new Date().toISOString(),aparelho:navigator.userAgent,
+    tela:[innerWidth,innerHeight,devicePixelRatio],jogos:jogos,log:LOG});
+}
+function enviaRelatorio(){
+  log({ev:'enviou relatorio'});salvaLog();
+  var txt=relatorio(),nome='pinta-vania-log.txt';
+  var f=new File([txt],nome,{type:'text/plain'});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f]}).catch(function(){});return}
+  var a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=nome;a.click();
+}
+$('#rel').onclick=enviaRelatorio;
 $('#volta').onclick=function(){gravar();inicio()};
 
 /* ---------- desenho, zoom e arrasto ---------- */
@@ -410,8 +444,9 @@ function desenha(){
     p.lab.forEach(function(a){
       var px=a.x*s+view.x,py=a.y*s+view.y;
       if(px<-20||py<-20||px>w+20||py>h+20)return;
-      var t=Math.min(22,a.r*s*1.15);
-      if(t>=5){cx.fillStyle='#4a4459';cx.font='800 '+t+'px Nunito,sans-serif';cx.fillText(p.c+1,px,py)}
+      // todo número aparece, mesmo em parte pequena; o da cor escolhida fica maior
+      var t=Math.max(p.c===G.cor?10:6,Math.min(22,a.r*s*1.15));
+      {cx.fillStyle='#4a4459';cx.font='800 '+t+'px Nunito,sans-serif';cx.fillText(p.c+1,px,py)}
       if(ouro){cx.font='16px sans-serif';cx.fillText('✨',px,py-Math.max(t,8))}
     });
   });
@@ -435,6 +470,7 @@ function voar(agora){
 /* bônus */
 function usaBonus(){
   if(!G||!G.rodando)return;
+  log({ev:'bonus',tem:SAVE.bonus,cor:G.cor+1,feitas:G.feitas.size,total:G.F.partes.length});
   if(!SAVE.bonus){aviso('Pinte uma ✨ para ganhar bônus');return}
   G.rodando=false;
   function volta(){G.rodando=true;G.ultimo=performance.now();hud()}
@@ -523,6 +559,7 @@ function procuraNova(){
 setTimeout(procuraNova,4000);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
 requestAnimationFrame(quadro);
+log({ev:'app aberto',versao:VERSAO,tela:[innerWidth,innerHeight]});
 entrar();
 </script>
 </body>
