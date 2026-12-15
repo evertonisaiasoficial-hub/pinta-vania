@@ -80,6 +80,24 @@ input{-webkit-user-select:text;user-select:text;font:700 18px var(--body);color:
 .baixo .est b:nth-child(2){animation-delay:.25s}.baixo .est b:nth-child(3){animation-delay:.5s}
 @keyframes entra{from{transform:translateY(110%)}}
 @keyframes estrela{from{transform:scale(0) rotate(-180deg);opacity:0}}
+/* tablet: mesmo link, tela própria */
+@media (min-width:700px) and (min-height:600px){
+  h1{font-size:3.4rem}.sub{font-size:1.15rem}
+  .cards,.nivel,.abas{max-width:900px}.cards{grid-template-columns:repeat(3,1fr);gap:18px}
+  .card b{font-size:1.35rem}.card small{font-size:.95rem}.nivel{font-size:1.15rem}.abas button{font-size:1.3rem;padding:14px}
+  .top{padding:0 18px}.g{gap:10px}.chip{height:58px;min-width:58px;font-size:1.45rem}#tempo{font-size:2rem;min-width:140px}
+  #aviso{top:calc(var(--st) + 76px);font-size:1.7rem}
+  #cores{gap:14px;min-height:90px;padding:6px 18px}#cores button{width:74px;height:74px}#cores button span{font-size:1.6rem}
+  .cx{max-width:440px;padding:30px 26px}.cx p{font-size:1.1rem}.veu.baixo .cx{max-width:480px}
+}
+@media (min-width:900px) and (min-height:600px) and (orientation:landscape){
+  .cards,.nivel,.abas{max-width:1100px}.cards{grid-template-columns:repeat(4,1fr)}
+  #jogo{flex-direction:row}
+  #barra{width:200px;border-top:0;border-left:2px solid var(--line);padding:calc(var(--st) + 8px) 0 calc(var(--sb) + 8px);display:flex}
+  #cores{flex:1;flex-wrap:wrap;align-content:flex-start;justify-content:center;gap:12px;padding:8px;overflow-x:hidden;overflow-y:auto;touch-action:pan-y}
+  .veu.baixo{align-items:center;justify-content:flex-end;padding:20px 28px}
+  .veu.baixo .cx{max-width:380px;animation:none}
+}
 </style>
 </head>
 <body>
@@ -110,7 +128,7 @@ input{-webkit-user-select:text;user-select:text;font:700 18px var(--body);color:
 
 <script>
 'use strict';
-var VERSAO='2026-12-15.12';
+var VERSAO='2026-12-15.13';
 /* ---------- registro do que acontece, para achar bug (fica só neste celular até enviar) ---------- */
 var LOG=(function(){try{return JSON.parse(localStorage.getItem('pv2log'))||[]}catch(e){return []}})(),logT=0;
 function salvaLog(){clearTimeout(logT);logT=0;try{localStorage.setItem('pv2log',JSON.stringify(LOG))}catch(e){LOG=LOG.slice(-500)}}
@@ -175,7 +193,7 @@ function entrar(){
 var aba=0;
 function pinturaEm(c,i,feitas,linhas){
   var F=FASES[i],g=c.getContext('2d'),tem=new Set(feitas);
-  c.width=250;c.height=350;g.scale(.25,.25);
+  c.width=500;c.height=700;g.scale(.5,.5);
   g.fillStyle='#fff';g.fillRect(0,0,W,H);
   g.lineWidth=4;g.lineJoin='round';g.strokeStyle='#b9b2c6';
   F.partes.forEach(function(p,k){
@@ -265,8 +283,11 @@ function fimReplay(){
 }
 /* desenho inteiro na tela, deixando livre o que o cartão de baixo ocupa */
 function enquadra(baixo){
-  var w=mesa.clientWidth,h=mesa.clientHeight,t=14,s=Math.min((w-20)/W,(h-baixo-t-14)/H);
-  voo={t:performance.now(),de:{s:view.s,x:view.x,y:view.y},para:{s:s,x:(w-W*s)/2,y:t+(h-baixo-t-14-H*s)/2}};
+  var w=mesa.clientWidth,h=mesa.clientHeight,t=14,dir=0;
+  // tablet deitado: o cartão fica do lado, não embaixo
+  if(baixo&&matchMedia('(min-width:900px) and (min-height:600px) and (orientation:landscape)').matches){dir=$('#cx').offsetWidth+40;baixo=0}
+  var s=Math.min((w-dir-20)/W,(h-baixo-t-14)/H);
+  voo={t:performance.now(),de:{s:view.s,x:view.x,y:view.y},para:{s:s,x:(w-dir-W*s)/2,y:t+(h-baixo-t-14-H*s)/2}};
 }
 /* efeitos do clipe e da comemoração, por cima do desenho */
 function efeitos(agora){
@@ -510,7 +531,7 @@ function desenha(){
       var px=a.x*s+view.x,py=a.y*s+view.y;
       if(px<-20||py<-20||px>w+20||py>h+20)return;
       // todo número aparece, mesmo em parte pequena; o da cor escolhida fica maior
-      var t=Math.max(p.c===G.cor?10:6,Math.min(22,a.r*s*1.15));
+      var grande=w>=600,t=Math.max(p.c===G.cor?(grande?13:10):(grande?8:6),Math.min(grande?30:22,a.r*s*1.15));
       {cx.fillStyle='#4a4459';cx.font='800 '+t+'px Nunito,sans-serif';cx.fillText(p.c+1,px,py)}
       if(ouro){cx.font='16px sans-serif';cx.fillText('✨',px,py-Math.max(t,8))}
     });
