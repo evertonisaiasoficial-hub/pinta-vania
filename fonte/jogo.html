@@ -136,7 +136,7 @@ input{-webkit-user-select:text;user-select:text;font:700 18px var(--body);color:
 
 <script>
 'use strict';
-var VERSAO='2026-12-15.19';
+var VERSAO='2026-12-15.20';
 /* ---------- registro do que acontece, para achar bug (fica só neste celular até enviar) ---------- */
 var LOG=(function(){try{return JSON.parse(localStorage.getItem('pv2log'))||[]}catch(e){return []}})(),logT=0;
 function salvaLog(){clearTimeout(logT);logT=0;try{localStorage.setItem('pv2log',JSON.stringify(LOG))}catch(e){LOG=LOG.slice(-500)}}
@@ -195,7 +195,16 @@ function levar(){
 function recebe(txt){
   var d=null;try{if(txt&&txt.indexOf('PV1:')===0)d=JSON.parse(txt.slice(4))}catch(e){}
   if(!d||!d.jogo||!d.galeria){window.alert('Não achei o seu jogo. No navegador, toque primeiro em "Levar meu jogo".');return}
-  SAVE=d;gravar();location.reload();
+  SAVE=junta(d,SAVE);gravar();location.reload();
+}
+/* junta o que veio do navegador com o que ela já fez no aplicativo, sem perder nada */
+function junta(d,app){
+  var tem=d.galeria.map(function(q){return JSON.stringify(q)});
+  app.galeria.forEach(function(q){if(tem.indexOf(JSON.stringify(q))<0)d.galeria.push(q)});
+  Object.keys(app.rec).forEach(function(k){if(!d.rec[k]||app.rec[k].pts>d.rec[k].pts)d.rec[k]=app.rec[k]});
+  Object.keys(app.jogo).forEach(function(k){if(!d.jogo[k]||app.jogo[k].pint.length>d.jogo[k].pint.length)d.jogo[k]=app.jogo[k]});
+  ['aberta','volta','guardado','bonus'].forEach(function(c){d[c]=Math.max(d[c]||0,app[c]||0)});
+  d.trazido=true;return d;
 }
 function trazer(){
   function manual(){recebe(window.prompt('Cole aqui o código do seu jogo:'))}
@@ -227,7 +236,7 @@ function inicio(){
   $('#resumo').textContent='Oi, '+nomeDela()+'!'+(SAVE.volta?' Rodada '+(SAVE.volta+1):'')+(SAVE.guardado?' ⏱ +'+SAVE.guardado+'s para o próximo desenho':'');
   $('#nivel').innerHTML='⭐ Nível '+n+' · '+total+' pontos · 🎁 '+SAVE.bonus+'<i><b style="width:'+Math.round((total-de)/(ate-de)*100)+'%"></b></i>';
   var novo=!SAVE.galeria.length&&!Object.keys(SAVE.jogo).length;
-  $('#levar').hidden=INSTALADO||novo;$('#trazer').hidden=!(INSTALADO&&!SAVE.galeria.length); // some depois do 1º quadro pronto
+  $('#levar').hidden=INSTALADO||novo;$('#trazer').hidden=!INSTALADO||!!SAVE.trazido; // fica até ela trazer
   [0,1].forEach(function(k){$('#a'+k).setAttribute('aria-current',String(k===aba))});
   $('#cards').textContent='';
   if(aba===0)FASES.forEach(function(F,i){
