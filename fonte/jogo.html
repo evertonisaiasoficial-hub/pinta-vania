@@ -135,7 +135,7 @@ input{-webkit-user-select:text;user-select:text;font:700 18px var(--body);color:
 
 <script>
 'use strict';
-var VERSAO='2026-12-15.32';
+var VERSAO='2026-12-15.33';
 /* ---------- registro do que acontece, para achar bug (fica só neste celular até enviar) ---------- */
 var LOG=(function(){try{return JSON.parse(localStorage.getItem('pv2log'))||[]}catch(e){return []}})(),logT=0;
 function salvaLog(){clearTimeout(logT);logT=0;try{localStorage.setItem('pv2log',JSON.stringify(LOG))}catch(e){LOG=LOG.slice(-500)}}
@@ -191,7 +191,7 @@ function saldo(){var t=0;SAVE.galeria.forEach(function(q){t+=q.pts});return Math
 var PRESENTE=12; // o de Natal já vem liberado
 /* desenhos novos (adultos): acrescentar só no FIM; cada um abre quando o anterior é terminado */
 var APAGADOS=[19,20];
-var SERIE=[26,32,33,23,34,28,27,25,21,31,24,22,30,29]; // do mais fácil ao mais caprichado; novos no fim // 21 = Chalé das Flores (pintura); 19 e 20 reprovados pelo dono, fora da série
+var SERIE=[26,32,33,23,34,28,27,25,21,31,24,22,30,29,35,36,37,38,39,40,41,42]; // do mais fácil ao mais caprichado; novos no fim // 21 = Chalé das Flores (pintura); 19 e 20 reprovados pelo dono, fora da série
 function pintado(i){return !!SAVE.rec[i]||!!(SAVE.jogo[i]&&SAVE.jogo[i].pint.length)}
 function liberado(i){return pintado(i)||SERIE.indexOf(i)>=0}
 APAGADOS.forEach(function(i){delete SAVE.jogo[i]});
