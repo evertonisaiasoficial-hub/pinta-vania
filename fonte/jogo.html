@@ -135,7 +135,7 @@ input{-webkit-user-select:text;user-select:text;font:700 18px var(--body);color:
 
 <script>
 'use strict';
-var VERSAO='2026-12-15.33';
+var VERSAO='2026-12-15.34';
 /* ---------- registro do que acontece, para achar bug (fica só neste celular até enviar) ---------- */
 var LOG=(function(){try{return JSON.parse(localStorage.getItem('pv2log'))||[]}catch(e){return []}})(),logT=0;
 function salvaLog(){clearTimeout(logT);logT=0;try{localStorage.setItem('pv2log',JSON.stringify(LOG))}catch(e){LOG=LOG.slice(-500)}}
@@ -195,6 +195,7 @@ var SERIE=[26,32,33,23,34,28,27,25,21,31,24,22,30,29,35,36,37,38,39,40,41,42]; /
 function pintado(i){return !!SAVE.rec[i]||!!(SAVE.jogo[i]&&SAVE.jogo[i].pint.length)}
 function liberado(i){return pintado(i)||SERIE.indexOf(i)>=0}
 APAGADOS.forEach(function(i){delete SAVE.jogo[i]});
+if(!SAVE.cores42){for(var q=35;q<=42;q++)delete SAVE.jogo[q];SAVE.cores42=1} // 15/12: 35-42 refeitos com mais cores
 /* no início só o que falta pintar (começados primeiro, depois os novos); os prontos ficam na Galeria */
 function lista(){
   var todos=Object.keys(SAVE.jogo).map(Number).filter(pintado).concat(SERIE);
