@@ -135,7 +135,7 @@ input{-webkit-user-select:text;user-select:text;font:700 18px var(--body);color:
 
 <script>
 'use strict';
-var VERSAO='2026-12-15.29';
+var VERSAO='2026-12-15.30';
 /* ---------- registro do que acontece, para achar bug (fica só neste celular até enviar) ---------- */
 var LOG=(function(){try{return JSON.parse(localStorage.getItem('pv2log'))||[]}catch(e){return []}})(),logT=0;
 function salvaLog(){clearTimeout(logT);logT=0;try{localStorage.setItem('pv2log',JSON.stringify(LOG))}catch(e){LOG=LOG.slice(-500)}}
@@ -192,13 +192,11 @@ var PRESENTE=12; // o de Natal já vem liberado
 /* desenhos novos (adultos): acrescentar só no FIM; cada um abre quando o anterior é terminado */
 var SERIE=[21,22,23]; // 21 = Chalé das Flores (pintura); 19 e 20 reprovados pelo dono, fora da série
 function pintado(i){return !!SAVE.rec[i]||!!(SAVE.jogo[i]&&SAVE.jogo[i].pint.length)}
-function liberado(i){if(pintado(i))return true;var k=SERIE.indexOf(i);return k===0||(k>0&&!!SAVE.rec[SERIE[k-1]])}
-/* na tela: primeiro os terminados (na ordem em que ela fez), depois os começados, por último os novos */
+function liberado(i){return pintado(i)||SERIE.indexOf(i)>=0}
+/* no início só o que falta pintar (começados primeiro, depois os novos); os prontos ficam na Galeria */
 function lista(){
-  var todos=SAVE.galeria.map(function(q){return q.f}).concat(Object.keys(SAVE.rec).map(Number),Object.keys(SAVE.jogo).map(Number).filter(pintado),SERIE);
-  var unicos=todos.filter(function(i,k){return todos.indexOf(i)===k});
-  function peso(i){return SAVE.rec[i]?0:SERIE.indexOf(i)<0?1:2}
-  return unicos.map(function(i,k){return [peso(i),k,i]}).sort(function(a,b){return a[0]-b[0]||a[1]-b[1]}).map(function(x){return x[2]});
+  var todos=Object.keys(SAVE.jogo).map(Number).filter(pintado).concat(SERIE);
+  return todos.filter(function(i,k){return todos.indexOf(i)===k&&!SAVE.rec[i]});
 }
 /* próximo da série que falta; -1 = esperando desenho novo */
 function proximo(){for(var k=0;k<SERIE.length;k++)if(!SAVE.rec[SERIE[k]])return SERIE[k];return -1}
@@ -286,7 +284,8 @@ function inicio(){
   $('#levar').hidden=INSTALADO||novo;$('#trazer').hidden=!INSTALADO||!!SAVE.trazido; // fica até ela trazer
   [0,1].forEach(function(k){$('#a'+k).setAttribute('aria-current',String(k===aba))});
   $('#cards').textContent='';
-  if(aba===0)lista().forEach(function(i){
+  if(aba===0&&!lista().length)$('#cards').innerHTML='<p class="vazio">Você pintou todos! Os novos chegam já já. 🎨</p>';
+  else if(aba===0)lista().forEach(function(i){
     var F=fase(i);
     var r=SAVE.rec[i],j=SAVE.jogo[i],travado=!r&&!liberado(i),pronto=r&&!j;
     cartao((travado?'🔒 ':'')+F.nome,j?'▶ '+Math.floor(j.pint.length/F.partes.length*100)+'% · falta terminar':pronto?'✅ 100% '+'★★★'.slice(0,r.est):(travado?'Termine o anterior':NIVEIS[Math.min(i,5)])+' · '+F.partes.length+' partes · '+fmt(tempoDa(i)),
