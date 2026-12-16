@@ -135,7 +135,7 @@ input{-webkit-user-select:text;user-select:text;font:700 18px var(--body);color:
 
 <script>
 'use strict';
-var VERSAO='2026-12-15.25';
+var VERSAO='2026-12-15.26';
 /* ---------- registro do que acontece, para achar bug (fica só neste celular até enviar) ---------- */
 var LOG=(function(){try{return JSON.parse(localStorage.getItem('pv2log'))||[]}catch(e){return []}})(),logT=0;
 function salvaLog(){clearTimeout(logT);logT=0;try{localStorage.setItem('pv2log',JSON.stringify(LOG))}catch(e){LOG=LOG.slice(-500)}}
@@ -186,13 +186,15 @@ Object.keys(SAVE.jogo).forEach(function(i){if(SAVE.rec[i])delete SAVE.jogo[i]});
 function saldo(){var t=0;SAVE.galeria.forEach(function(q){t+=q.pts});return Math.max(0,t-(SAVE.gasto||0))}
 var PRESENTE=12; // o de Natal já vem liberado
 /* desenhos novos (adultos): acrescentar só no FIM; cada um abre quando o anterior é terminado */
-var SERIE=[18];
+var SERIE=[19]; // 19 = Buquê de Rosas (foto)
 function pintado(i){return !!SAVE.rec[i]||!!(SAVE.jogo[i]&&SAVE.jogo[i].pint.length)}
 function liberado(i){if(pintado(i))return true;var k=SERIE.indexOf(i);return k===0||(k>0&&!!SAVE.rec[SERIE[k-1]])}
-/* na tela: primeiro os que ela pintou, depois a série na ordem */
+/* na tela: primeiro os terminados (na ordem em que ela fez), depois os começados, por último os novos */
 function lista(){
-  var meus=Object.keys(SAVE.rec).concat(Object.keys(SAVE.jogo)).map(Number).filter(function(i,k,a){return a.indexOf(i)===k&&SERIE.indexOf(i)<0&&pintado(i)});
-  return meus.sort(function(a,b){return a-b}).concat(SERIE);
+  var todos=SAVE.galeria.map(function(q){return q.f}).concat(Object.keys(SAVE.rec).map(Number),Object.keys(SAVE.jogo).map(Number).filter(pintado),SERIE);
+  var unicos=todos.filter(function(i,k){return todos.indexOf(i)===k});
+  function peso(i){return SAVE.rec[i]?0:SERIE.indexOf(i)<0?1:2}
+  return unicos.map(function(i,k){return [peso(i),k,i]}).sort(function(a,b){return a[0]-b[0]||a[1]-b[1]}).map(function(x){return x[2]});
 }
 /* próximo da série que falta; -1 = esperando desenho novo */
 function proximo(){for(var k=0;k<SERIE.length;k++)if(!SAVE.rec[SERIE[k]])return SERIE[k];return -1}
