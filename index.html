@@ -155,7 +155,7 @@ input{-webkit-user-select:text;user-select:text;font:700 18px var(--body);color:
 
 <script>
 'use strict';
-var VERSAO='2026-12-15.35';
+var VERSAO='2026-12-15.36';
 /* ---------- registro do que acontece, para achar bug (fica só neste celular até enviar) ---------- */
 var LOG=(function(){try{return JSON.parse(localStorage.getItem('pv2log'))||[]}catch(e){return []}})(),logT=0;
 function salvaLog(){clearTimeout(logT);logT=0;try{localStorage.setItem('pv2log',JSON.stringify(LOG))}catch(e){LOG=LOG.slice(-500)}}
@@ -540,9 +540,9 @@ function inicio(){
   else SAVE.galeria.filter(function(q){return APAGADOS.indexOf(q.f)<0}).reverse().forEach(function(q){
     var F=fase(q.f);
     cartao(F.nome,'★★★'.slice(0,q.est)+' · '+q.pts+' · '+q.data,function(c){pinturaEm(c,q.f,q.ordem,false)},function(){
-      replay(q.f,q.ordem,function(){
+      jaPintado(q.f,q.ordem,function(){
         dialogo('<h2>'+F.nome+'</h2>'+estrelas(q.est)+'<p>'+q.pts+' pontos · '+q.data+'</p>',
-          [['▶ Ver de novo',function(){replay(q.f,q.ordem,inicio)}],['Voltar para a galeria',inicio,1]],true);
+          [['Voltar para a galeria',inicio],['▶ Ver ela pintando',function(){replay(q.f,q.ordem,inicio)},1]],true);
       });
     });
   });
@@ -556,14 +556,16 @@ function mostraPronto(i){
     dialogo('<h2>'+FASES[i].nome+'</h2>'+estrelas(SAVE.rec[i].est)+'<p>Terminado 100% · melhor: '+SAVE.rec[i].pts+' pontos</p>',
       [['Voltar',inicio],['▶ Ver ela pintando',function(){replay(i,ordem,cartaoPronto)},1]],true);
   }
-  replay(i,ordem,cartaoPronto);fimReplay();
+  jaPintado(i,ordem,cartaoPronto);
 }
+/* abre o quadro já pintado, sem refazer a pintura */
+function jaPintado(i,ordem,depois){replay(i,ordem,depois);fimReplay(true)}
 [0,1].forEach(function(k){$('#a'+k).onclick=function(){aba=k;inicio()}});
 
 /* ---------- replay: ela pintando bem rápido e o desenho se transformando ---------- */
 var ver=null;
 function replay(i,ordem,depois){
-  var F=fase(i);
+  var F=fase(i);ordem=ordem.filter(function(k){return k<F.partes.length});
   G={i:i,F:F,J:{pint:[],ouro:[],t:0,pts:0},feitas:new Set(),cor:-1,rodando:false};
   $('#veu').hidden=true;$('#home').hidden=true;$('#jogo').hidden=false;$('#jogo').classList.add('ver');$('#pular').hidden=false;
   var box=$('#cores');box.textContent='';
@@ -587,14 +589,16 @@ function avancaReplay(agora){
   if(ver.brilhos.length>14)ver.brilhos.splice(0,ver.brilhos.length-14);
   if(ver.n>=ver.ordem.length)fimReplay();
 }
-function fimReplay(){
+function fimReplay(quieto){
   var v=ver;if(!v||v.fim)return;v.fim=true;v.fimT=performance.now();v.ponto=null;v.quando={};v.brilhos=[];
   v.ordem.forEach(function(k){G.feitas.add(k)});
   var w=mesa.clientWidth,h=mesa.clientHeight;v.festa=[];
   for(var i=0;i<130;i++){var lado=i%2;v.festa.push({x:lado?w+10:-10,y:h*(.45+Math.random()*.4),vx:(lado?-1:1)*(40+Math.random()*w*.8),vy:-(h*.3+Math.random()*h*.7),
     c:['#e0245e','#f9b200','#46a548','#3d86e0','#8a3ffc','#f77f1f'][i%6],g:Math.random()*7,l:6+Math.random()*7})}
+  $('#pular').hidden=true;
+  if(quieto===true){v.festa=[];v.fimT-=5000;G.feitas=new Set(todas(G.i));enquadra(0);v.depois();return}
   if(navigator.vibrate)navigator.vibrate([40,60,40]);
-  $('#pular').hidden=true;enquadra(0);
+  enquadra(0);
   setTimeout(function(){if(ver===v)v.depois()},2400);
 }
 /* desenho inteiro na tela, deixando livre o que o cartão de baixo ocupa */
