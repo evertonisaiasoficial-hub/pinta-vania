@@ -1305,10 +1305,11 @@ if __name__ == '__main__':
                                       ('Cachorrinho', cachorro), ('Cachoeira', cachoeira), ('Savana', savana),
                                       ('Pavão Real', pavao))]
     # pinturas feitas de foto (fonte/foto.py): entram no fim, na ordem desta lista
-    fases += [json.loads((RAIZ / 'fonte' / 'fotos' / f'{n}.json').read_text(encoding='utf-8')) for n in ('rosas',)]
-    fases += [monta('Casa no Vale', casa_vale)]
+    fases += [json.loads((RAIZ / 'fonte' / 'fotos' / f'{n}.json').read_text(encoding='utf-8')) for n in ()]
+    fases += [{'nome': '', 'cores': [], 'f': []}]  # 19: apagado (o índice fica para não mexer no progresso)
+    fases += [{'nome': '', 'cores': [], 'f': []}]  # 20: apagado
     fases += [json.loads((RAIZ / 'fonte' / 'fotos' / f'{n}.json').read_text(encoding='utf-8')) for n in ('chale', 'jardim_flor', 'noite_neve',
-        'cesta_flores', 'arvore_natal', 'fogos', 'rosas_vaso', 'cerejeira', 'arranjo', 'rua_neve', 'tulipa')]
+        'cesta_flores', 'arvore_natal', 'fogos', 'rosas_vaso', 'cerejeira', 'arranjo', 'rua_neve', 'tulipa', 'vila_mar', 'porto_neve', 'colheita')]
     html = (RAIZ / 'fonte' / 'jogo.html').read_text(encoding='utf-8')
     fontes = '\n'.join(l for l in (RAIZ / 'fonte' / 'fontes.css').read_text(encoding='utf-8').splitlines())
     niveis = (RAIZ / 'fonte' / 'niveis.js').read_text(encoding='utf-8').replace('/*CORES*/{}', json.dumps(CORES, separators=(',', ':')))
