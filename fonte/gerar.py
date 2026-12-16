@@ -850,6 +850,106 @@ def savana():
             E('verde' if d else 'verde_claro', x + d * .8, y, 12, 48, d)
 
 
+# ---------- arte adulta (série em sequência) ----------
+def gota(c, x, y, ang, ini, fim, larg, n=16):
+    """pétala/pena: nasce a `ini` de (x, y) na direção `ang` e vai até `fim`."""
+    a = math.radians(ang)
+    ux, uy = math.cos(a), math.sin(a)
+    lado = []
+    for i in range(n + 1):
+        t = i / n
+        d = ini + (fim - ini) * t
+        l = larg * math.sin(math.pi * t ** 1.25) ** .8
+        lado.append((d, l))
+    P(c, [(x + ux * d - uy * l, y + uy * d + ux * l) for d, l in lado]
+      + [(x + ux * d + uy * l, y + uy * d - ux * l) for d, l in reversed(lado[1:-1])])
+
+
+def rosacea(x, y, r, cores, n=8, giro=0):
+    """flor de várias camadas, cada camada num tom."""
+    for k, c in enumerate(cores):
+        rr = r * (1 - k * .24)
+        for i in range(n):
+            gota(c, x, y, giro + k * 180 / n + i * 360 / n, 0, rr, rr * .34)
+    E('ouro', x, y, r * .16)
+    E('marrom', x, y, r * .075, n=12)
+
+
+def pavao():
+    cx, cy = 500, 560
+    # vitral ao fundo
+    R('noite', -20, -20, W + 40, H + 40)
+    fatias, raios = 20, (1250, 900, 720, 560)
+    for j, rr in enumerate(raios):
+        for i in range(fatias):
+            a, b = 2 * math.pi * i / fatias, 2 * math.pi * (i + 1) / fatias
+            P((('noite', 'azul_escuro'), ('roxo', 'azul_escuro'), ('vinho', 'roxo'), ('lilas', 'rosa_claro'))[j][i % 2],
+              [(cx, cy)] + [(cx + math.cos(a + (b - a) * k / 4) * rr, cy + math.sin(a + (b - a) * k / 4) * rr) for k in range(5)])
+    # leque de penas
+    for fileira, (qtd, comp, larg, de, ate) in enumerate(((13, 520, 68, 152, 388), (12, 400, 58, 160, 380), (9, 275, 50, 165, 375))):
+        for i in range(qtd):
+            g = de + (ate - de) * i / (qtd - 1)
+            a = math.radians(g)
+            ux, uy = math.cos(a), math.sin(a)
+            gota('verde_escuro' if fileira != 1 else 'turquesa', cx, cy + 90, g, 60, comp, larg)
+            gota('verde' if fileira != 1 else 'verde_escuro', cx, cy + 90, g, comp * .45, comp - 14, larg * .72)
+            ex, ey = cx + ux * (comp - larg * 1.05), cy + 90 + uy * (comp - larg * 1.05)
+            E('ouro', ex, ey, larg * .74, larg * .56, g)
+            E('turquesa', ex - ux * 3, ey - uy * 3, larg * .53, larg * .41, g)
+            E('azul_escuro', ex - ux * 6, ey - uy * 6, larg * .32, larg * .27, g)
+            E('noite', ex - ux * 9, ey - uy * 9, larg * .14, larg * .13, g, 12)
+            gota('amarelo', cx, cy + 90, g, comp * .38, comp * .62, larg * .14)
+    # corpo e pescoço
+    E('azul_escuro', 500, 770, 105, 175)
+    P('azul', [(455, 690), (470, 560), (462, 450), (480, 395), (525, 395), (540, 440), (512, 520), (530, 600), (548, 690)])
+    for j in range(6):
+        for i in range(4 + j % 2):
+            x = 500 - (1.5 + (j % 2) * .5) * 44 + i * 44
+            E(('turquesa', 'azul', 'turquesa')[j % 3], x, 672 + j * 38, 21, 25)
+            E('azul_escuro', x, 666 + j * 38, 10, 12, n=12)
+    for i, c in enumerate(('turquesa', 'azul_claro', 'turquesa', 'azul_claro', 'turquesa')):
+        E(c, 500 + (i % 2) * 6, 455 + i * 34, 24, 13, -18)
+    for g, l in ((-130, 120), (-110, 140), (-90, 150), (-70, 140), (-50, 120)):
+        a = math.radians(g)
+        gota('ouro', 500, 372, g, 30, l - 22, 7)
+        E('turquesa', 500 + math.cos(a) * l, 372 + math.sin(a) * l, 17)
+        E('noite', 500 + math.cos(a) * l, 372 + math.sin(a) * l, 8, n=12)
+    E('azul', 500, 385, 52, 46)
+    E('branco', 512, 368, 30, 8, -8)
+    E('branco', 514, 397, 26, 6, 10)
+    E('noite', 514, 382, 17, 9)
+    E('ouro', 517, 381, 6, n=10)
+    P('ouro', [(545, 372), (612, 402), (543, 402)])
+    P('laranja', [(545, 396), (600, 401), (540, 414)])
+    # galho e flores
+    faixa('marrom_escuro', 950, 14, 120, 1.2, 1010)
+    for x, g in ((60, -40), (190, 215), (300, 130), (700, 50), (810, -35), (940, 220)):
+        for k in (-28, 28):
+            gota('verde', x, 1000, g + k, 30, 190, 44)
+            gota('verde_claro', x, 1000, g + k, 55, 160, 15)
+    for d in (-1, 1):
+        for i in range(7):
+            gota(('turquesa', 'azul', 'verde')[i % 3], 500 + d * 45, 930, 90 + d * (8 + i * 6), 30, 440 - i * 28, 24)
+            x = 500 + d * 45 + math.cos(math.radians(90 + d * (8 + i * 6))) * (370 - i * 26)
+            y = 930 + math.sin(math.radians(90 + d * (8 + i * 6))) * (370 - i * 26)
+            E('ouro', x, y, 20, 25)
+            E('azul_escuro', x, y, 10, 13, n=12)
+    rosacea(150, 1090, 175, ('vinho', 'vermelho', 'rosa', 'rosa_claro'), 9)
+    rosacea(850, 1085, 175, ('roxo', 'lilas', 'rosa', 'rosa_claro'), 9, 20)
+    rosacea(335, 1275, 135, ('laranja', 'ouro', 'amarelo', 'creme'), 10)
+    rosacea(680, 1290, 140, ('vinho', 'rosa', 'pessego', 'creme'), 10, 15)
+    rosacea(500, 1140, 95, ('azul_escuro', 'azul', 'azul_claro'), 8)
+    rosacea(40, 1330, 110, ('roxo', 'lilas', 'creme'), 8)
+    rosacea(965, 1335, 110, ('laranja', 'pessego', 'creme'), 8)
+    for d in (-1, 1):
+        P('rosa', [(500 + d * 20, 935), (500 + d * 62, 935), (500 + d * 40, 965)])
+    # moldura
+    for i in range(20):
+        x = 25 + i * 50
+        P('ouro', [(x, 0), (x + 25, 25), (x, 50), (x - 25, 25)])
+        E('vinho', x, 25, 9, n=12)
+
+
 CORES = {
     'branco': '#ffffff', 'creme': '#fdf0c8', 'bege': '#e6c99b', 'areia': '#d9b06f', 'amarelo': '#ffe14d', 'ouro': '#f9b200',
     'laranja': '#f77f1f', 'pessego': '#ffc49b', 'rosa_claro': '#ffb8d2', 'rosa': '#f4558f', 'vermelho': '#e03131', 'vinho': '#96183a',
@@ -919,7 +1019,8 @@ if __name__ == '__main__':
                                       ('Fundo do mar', mar), ('Gatinha na janela', gata), ('Bolo de festa', bolo),
                                       ('Foguete', espaco), ('Castelo', castelo), ('Sorveteria', sorveteria),
                                       ('Árvore de Natal', natal), ('Boneco de neve', neve), ('Ano Novo', reveillon),
-                                      ('Cachorrinho', cachorro), ('Cachoeira', cachoeira), ('Savana', savana))]
+                                      ('Cachorrinho', cachorro), ('Cachoeira', cachoeira), ('Savana', savana),
+                                      ('Pavão Real', pavao))]
     html = (RAIZ / 'fonte' / 'jogo.html').read_text(encoding='utf-8')
     fontes = '\n'.join(l for l in (RAIZ / 'fonte' / 'fontes.css').read_text(encoding='utf-8').splitlines())
     niveis = (RAIZ / 'fonte' / 'niveis.js').read_text(encoding='utf-8').replace('/*CORES*/{}', json.dumps(CORES, separators=(',', ':')))
