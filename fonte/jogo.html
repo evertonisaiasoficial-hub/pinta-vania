@@ -135,7 +135,7 @@ input{-webkit-user-select:text;user-select:text;font:700 18px var(--body);color:
 
 <script>
 'use strict';
-var VERSAO='2026-12-15.23';
+var VERSAO='2026-12-15.24';
 /* ---------- registro do que acontece, para achar bug (fica só neste celular até enviar) ---------- */
 var LOG=(function(){try{return JSON.parse(localStorage.getItem('pv2log'))||[]}catch(e){return []}})(),logT=0;
 function salvaLog(){clearTimeout(logT);logT=0;try{localStorage.setItem('pv2log',JSON.stringify(LOG))}catch(e){LOG=LOG.slice(-500)}}
@@ -149,7 +149,7 @@ window.addEventListener('pagehide',salvaLog);
 var FASES=/*FASES*/[];
 var W=1000,H=1400;
 var $=function(s){return document.querySelector(s)};
-FASES.forEach(function(F){
+function prepara(F){
   F.partes=F.f.map(function(f){
     var p=new Path2D(),n=f[1].split(' ').map(Number);
     p.moveTo(n[0],n[1]);
@@ -161,7 +161,14 @@ FASES.forEach(function(F){
     for(var j=0;j<n.length;j+=2){x0=Math.min(x0,n[j]);x1=Math.max(x1,n[j]);y0=Math.min(y0,n[j+1]);y1=Math.max(y1,n[j+1])}
     return {c:f[0],p:p,lab:lab,x0:x0,y0:y0,x1:x1,y1:y1};
   });
-});
+  return F;
+}
+FASES.forEach(prepara);
+/*NIVEIS*/
+/* desenho i: os fixos já vêm prontos; os níveis são criados quando precisam */
+function fase(i){return FASES[i]||(i>=BASE?(FASES[i]=prepara(NIVEL(i-BASE+1))):undefined)}
+/* primeiro nível que ela ainda não terminou */
+function nivelAtual(){var i=BASE;while(SAVE.rec[i])i++;return i}
 
 var SAVE=(function(){try{return JSON.parse(localStorage.getItem('pv2'))}catch(e){return null}})()||{conta:null,aberta:0,volta:0,rec:{},guardado:0,jogo:{},galeria:[]};
 if(SAVE.bonus===undefined)SAVE.bonus=2;
@@ -178,13 +185,14 @@ SAVE.volta=0;SAVE.comprado=SAVE.comprado||[];
 Object.keys(SAVE.jogo).forEach(function(i){if(SAVE.rec[i])delete SAVE.jogo[i]});
 function saldo(){var t=0;SAVE.galeria.forEach(function(q){t+=q.pts});return Math.max(0,t-(SAVE.gasto||0))}
 var PRESENTE=12; // o de Natal já vem liberado
-function liberado(i){return i<GRATIS?i<=SAVE.aberta:i===PRESENTE||SAVE.comprado.indexOf(i)>=0}
+function liberado(i){return i>=BASE?i<=nivelAtual():i<GRATIS?i<=SAVE.aberta:i===PRESENTE||SAVE.comprado.indexOf(i)>=0}
 /* na tela: os do fim de ano aparecem logo depois dos primeiros */
 var ORDEM=[0,1,2,3,4,5,12,13,14,15,16,17,6,7,8,9,10,11];
 /* próximo desenho que ainda falta e já está liberado; -1 = nenhum */
 function proximo(i){
-  for(var k=1;k<FASES.length;k++){var j=(i+k)%FASES.length;if(!SAVE.rec[j]&&liberado(j))return j}
-  return -1;
+  if(i>=BASE)return nivelAtual();
+  for(var k=1;k<ORDEM.length;k++){var j=ORDEM[(ORDEM.indexOf(i)+k)%ORDEM.length];if(!SAVE.rec[j]&&liberado(j))return j}
+  return nivelAtual();
 }
 function liberar(i){
   var falta=PRECO-saldo();
@@ -247,7 +255,7 @@ function trazer(){
 /* ---------- início, níveis e galeria ---------- */
 var aba=0;
 function pinturaEm(c,i,feitas,linhas){
-  var F=FASES[i],g=c.getContext('2d'),tem=new Set(feitas);
+  var F=fase(i),g=c.getContext('2d'),tem=new Set(feitas);
   c.width=500;c.height=700;g.scale(.5,.5);
   g.fillStyle='#fff';g.fillRect(0,0,W,H);
   g.lineWidth=4;g.lineJoin='round';g.strokeStyle='#b9b2c6';
@@ -273,15 +281,15 @@ function inicio(){
   $('#levar').hidden=INSTALADO||novo;$('#trazer').hidden=!INSTALADO||!!SAVE.trazido; // fica até ela trazer
   [0,1].forEach(function(k){$('#a'+k).setAttribute('aria-current',String(k===aba))});
   $('#cards').textContent='';
-  if(aba===0)ORDEM.forEach(function(i){
-    var F=FASES[i];
-    var r=SAVE.rec[i],j=SAVE.jogo[i],travado=!r&&!liberado(i),comPontos=travado&&i>=GRATIS,pronto=r&&!j;
+  if(aba===0)[nivelAtual()].concat(ORDEM).forEach(function(i){
+    var F=fase(i);
+    var r=SAVE.rec[i],j=SAVE.jogo[i],travado=!r&&!liberado(i),comPontos=travado&&i>=GRATIS&&i<BASE,pronto=r&&!j;
     cartao((travado?'🔒 ':'')+F.nome,j?'▶ '+Math.floor(j.pint.length/F.partes.length*100)+'% · falta terminar':pronto?'✅ 100% '+'★★★'.slice(0,r.est):(comPontos?'💎 '+PRECO+' pontos':NIVEIS[Math.min(i,5)])+' · '+F.partes.length+' partes · '+fmt(tempoDa(i)),
       function(c){pinturaEm(c,i,j?j.pint:pronto?todas(i):[],!pronto)},function(){if(pronto)mostraPronto(i);else if(comPontos)liberar(i);else abrir(i)},travado&&!comPontos);
   });
   else if(!SAVE.galeria.length)$('#cards').innerHTML='<p class="vazio">Sua galeria está esperando o primeiro quadro. 🖼</p>';
   else SAVE.galeria.slice().reverse().forEach(function(q){
-    var F=FASES[q.f];
+    var F=fase(q.f);
     cartao(F.nome,'★★★'.slice(0,q.est)+' · '+q.pts+' · '+q.data,function(c){pinturaEm(c,q.f,q.ordem,false)},function(){
       replay(q.f,q.ordem,function(){
         dialogo('<h2>'+F.nome+'</h2>'+estrelas(q.est)+'<p>'+q.pts+' pontos · '+q.data+'</p>',
@@ -293,6 +301,7 @@ function inicio(){
 function todas(i){return FASES[i].partes.map(function(_,k){return k})}
 /* desenho já terminado: mostra pintado, só recomeça se ela pedir */
 function mostraPronto(i){
+  fase(i);
   var q=SAVE.galeria.filter(function(g){return g.f===i}).pop(),ordem=q?q.ordem:todas(i);
   function cartaoPronto(){
     dialogo('<h2>'+FASES[i].nome+'</h2>'+estrelas(SAVE.rec[i].est)+'<p>Terminado 100% · melhor: '+SAVE.rec[i].pts+' pontos</p>',
@@ -305,7 +314,7 @@ function mostraPronto(i){
 /* ---------- replay: ela pintando bem rápido e o desenho se transformando ---------- */
 var ver=null;
 function replay(i,ordem,depois){
-  var F=FASES[i];
+  var F=fase(i);
   G={i:i,F:F,J:{pint:[],ouro:[],t:0,pts:0},feitas:new Set(),cor:-1,rodando:false};
   $('#veu').hidden=true;$('#home').hidden=true;$('#jogo').hidden=false;$('#jogo').classList.add('ver');$('#pular').hidden=false;
   var box=$('#cores');box.textContent='';
@@ -386,7 +395,7 @@ function novaPartida(i){
   SAVE.guardado=0;J.denovo=!!SAVE.rec[i];return J;
 }
 function abrir(i){
-  var F=FASES[i];
+  var F=fase(i);
   ver=null;voo=null;$('#jogo').classList.remove('ver');$('#pular').hidden=true;$('#aviso').textContent='';
   log({ev:'abriu',desenho:F.nome});
   var J=SAVE.jogo[i]||(SAVE.jogo[i]=novaPartida(i));
@@ -494,8 +503,7 @@ function venceu(){
   gravar();
   function resultado(){
     var botoes=[];
-    if(prox>=0)botoes.push(['Próximo desenho ▶',function(){abrir(prox)}]);
-    else botoes.push(['💎 Liberar mais desenhos',function(){aba=0;inicio()}]);
+    botoes.push([prox>=BASE?'Próximo nível ▶':'Próximo desenho ▶',function(){abrir(prox)}]);
     botoes.push(['▶ Ver de novo',function(){replay(i,quadroNovo.ordem,resultado)},1]);
     botoes.push(['🖼 Minha galeria',function(){aba=1;inicio()},1]);
     dialogo('<h2>'+(recorde?'Novo recorde!':'Lindo, '+esc(nomeDela())+'!')+'</h2>'+estrelas(est)+'<div class="big">'+pts+'</div><p>'+

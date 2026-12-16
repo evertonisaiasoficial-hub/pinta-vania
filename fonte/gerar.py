@@ -922,6 +922,7 @@ if __name__ == '__main__':
                                       ('Cachorrinho', cachorro), ('Cachoeira', cachoeira), ('Savana', savana))]
     html = (RAIZ / 'fonte' / 'jogo.html').read_text(encoding='utf-8')
     fontes = '\n'.join(l for l in (RAIZ / 'fonte' / 'fontes.css').read_text(encoding='utf-8').splitlines())
-    html = html.replace('/*FONTES*/', fontes).replace('/*FASES*/[]', json.dumps(fases, ensure_ascii=False, separators=(',', ':')))
+    niveis = (RAIZ / 'fonte' / 'niveis.js').read_text(encoding='utf-8').replace('/*CORES*/{}', json.dumps(CORES, separators=(',', ':')))
+    html = html.replace('/*NIVEIS*/', niveis).replace('/*FONTES*/', fontes).replace('/*FASES*/[]', json.dumps(fases, ensure_ascii=False, separators=(',', ':')))
     (RAIZ / 'index.html').write_text(html, encoding='utf-8')
     print('index.html', len(html) // 1024, 'KB')
