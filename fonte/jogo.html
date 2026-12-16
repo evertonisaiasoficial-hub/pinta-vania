@@ -135,7 +135,7 @@ input{-webkit-user-select:text;user-select:text;font:700 18px var(--body);color:
 
 <script>
 'use strict';
-var VERSAO='2026-12-15.22';
+var VERSAO='2026-12-15.23';
 /* ---------- registro do que acontece, para achar bug (fica só neste celular até enviar) ---------- */
 var LOG=(function(){try{return JSON.parse(localStorage.getItem('pv2log'))||[]}catch(e){return []}})(),logT=0;
 function salvaLog(){clearTimeout(logT);logT=0;try{localStorage.setItem('pv2log',JSON.stringify(LOG))}catch(e){LOG=LOG.slice(-500)}}
@@ -177,7 +177,10 @@ function proximo(i){
 SAVE.volta=0;SAVE.comprado=SAVE.comprado||[];
 Object.keys(SAVE.jogo).forEach(function(i){if(SAVE.rec[i])delete SAVE.jogo[i]});
 function saldo(){var t=0;SAVE.galeria.forEach(function(q){t+=q.pts});return Math.max(0,t-(SAVE.gasto||0))}
-function liberado(i){return i<GRATIS?i<=SAVE.aberta:SAVE.comprado.indexOf(i)>=0}
+var PRESENTE=12; // o de Natal já vem liberado
+function liberado(i){return i<GRATIS?i<=SAVE.aberta:i===PRESENTE||SAVE.comprado.indexOf(i)>=0}
+/* na tela: os do fim de ano aparecem logo depois dos primeiros */
+var ORDEM=[0,1,2,3,4,5,12,13,14,15,16,17,6,7,8,9,10,11];
 /* próximo desenho que ainda falta e já está liberado; -1 = nenhum */
 function proximo(i){
   for(var k=1;k<FASES.length;k++){var j=(i+k)%FASES.length;if(!SAVE.rec[j]&&liberado(j))return j}
@@ -270,7 +273,8 @@ function inicio(){
   $('#levar').hidden=INSTALADO||novo;$('#trazer').hidden=!INSTALADO||!!SAVE.trazido; // fica até ela trazer
   [0,1].forEach(function(k){$('#a'+k).setAttribute('aria-current',String(k===aba))});
   $('#cards').textContent='';
-  if(aba===0)FASES.forEach(function(F,i){
+  if(aba===0)ORDEM.forEach(function(i){
+    var F=FASES[i];
     var r=SAVE.rec[i],j=SAVE.jogo[i],travado=!r&&!liberado(i),comPontos=travado&&i>=GRATIS,pronto=r&&!j;
     cartao((travado?'🔒 ':'')+F.nome,j?'▶ '+Math.floor(j.pint.length/F.partes.length*100)+'% · falta terminar':pronto?'✅ 100% '+'★★★'.slice(0,r.est):(comPontos?'💎 '+PRECO+' pontos':NIVEIS[Math.min(i,5)])+' · '+F.partes.length+' partes · '+fmt(tempoDa(i)),
       function(c){pinturaEm(c,i,j?j.pint:pronto?todas(i):[],!pronto)},function(){if(pronto)mostraPronto(i);else if(comPontos)liberar(i);else abrir(i)},travado&&!comPontos);
