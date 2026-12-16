@@ -950,12 +950,295 @@ def pavao():
         E('vinho', x, 25, 9, n=12)
 
 
+def casa_vale():
+    """Casa de campo ao entardecer, com vale, montanhas, vila e riacho (arte adulta, detalhada)."""
+    r = random.Random(27)
+
+    def fofo(c, cx, cy, rx, ry, n=9, f=.13, rot=0):
+        pts = []
+        for i in range(n * 5):
+            t = 2 * math.pi * i / (n * 5)
+            k = 1 - f + f * 1.8 * abs(math.sin(t * n / 2))
+            pts.append((cx + rx * k * math.cos(t + rot), cy + ry * k * math.sin(t + rot)))
+        P(c, pts)
+
+    def fita(c, topo, base, x0=-20, x1=W + 20, passo=16):
+        xs = list(range(x0, x1 + passo, passo))
+        P(c, [(x, topo(x)) for x in xs] + [(x, base(x)) for x in reversed(xs)])
+
+    # céu em faixas e nuvens alongadas
+    for i, c in enumerate(('ceu_noite', 'ceu_roxo', 'ceu_lilas', 'ceu_rosa', 'ceu_coral', 'ceu_pessego', 'ceu_ouro', 'ceu_creme')):
+        y = -20 if i == 0 else i * 66
+        faixa(c, y, 0 if i == 0 else 16, 120 + 9 * i, i * 1.7)
+    for cx, cy, l, h, c1, c2 in ((170, 75, 190, 26, 'ceu_lilas', 'ceu_rosa'), (700, 60, 230, 30, 'ceu_lilas', 'ceu_rosa'),
+                                 (430, 150, 210, 28, 'ceu_rosa', 'ceu_pessego'), (890, 185, 170, 26, 'ceu_coral', 'ceu_ouro'),
+                                 (110, 245, 200, 30, 'ceu_coral', 'ceu_ouro'), (640, 270, 190, 24, 'ceu_pessego', 'ceu_creme')):
+        fofo(c1, cx, cy, l, h, 11, .22)
+        fofo(c2, cx + l * .12, cy + h * .34, l * .66, h * .55, 8, .2)
+        fofo('creme', cx - l * .2, cy + h * .45, l * .3, h * .28, 5, .15)
+    for k, c in enumerate(('ceu_creme', 'ouro', 'amarelo', 'branco')):
+        E(c, 275, 385, 118 - 27 * k, n=40)
+
+    # montanhas com faces de luz, sombra e neve
+    def monte(cx, topo, l, base, luz, sombra):
+        e, d = (cx - l, base), (cx + l, base)
+        P(luz, [e, (cx - l * .55, topo + (base - topo) * .48), (cx - l * .38, topo + (base - topo) * .42), (cx, topo), d])
+        P(sombra, [(cx, topo), (cx + l * .35, topo + (base - topo) * .38), (cx + l * .5, topo + (base - topo) * .36), d,
+                   (cx + l * .12, base), (cx + l * .2, topo + (base - topo) * .7), (cx - l * .04, topo + (base - topo) * .42)])
+        h = base - topo
+        P('neve', [(cx, topo), (cx + l * .23, topo + h * .25), (cx + l * .1, topo + h * .22), (cx + l * .06, topo + h * .36),
+                   (cx - l * .05, topo + h * .24), (cx - l * .14, topo + h * .34), (cx - l * .23, topo + h * .25)])
+        P('neve_sombra', [(cx, topo), (cx + l * .23, topo + h * .25), (cx + l * .1, topo + h * .22), (cx + l * .06, topo + h * .36), (cx + l * .01, topo + h * .2)])
+
+    monte(120, 350, 260, 580, 'monte_longe', 'monte_longe2')
+    monte(870, 330, 280, 590, 'monte_longe', 'monte_longe2')
+    monte(560, 300, 330, 600, 'monte', 'monte_sombra')
+    faixa('nevoa', 520, 12, 90, 1)
+
+    # floresta ao fundo
+    for linha, (y, cores, s) in enumerate(((538, ('mata_longe', 'monte_sombra'), 24), (566, ('mata', 'mata_escura'), 28))):
+        faixa(cores[0], y + 14, 9, 130, linha * 2)
+        x = -10 + linha * 17
+        while x < W + 20:
+            yy = y + 9 * math.sin(x / 130 + linha * 2) + r.uniform(-6, 8)
+            c = cores[r.randrange(2)]
+            if r.random() < .5:
+                P(c, [(x - s * .7, yy + s), (x, yy - s * 1.2), (x + s * .7, yy + s)])
+            else:
+                fofo(c, x, yy, s * .75, s, 6, .14)
+            x += s * 1.45
+
+    # campos em curvas
+    faixa('campo_claro', 610, 14, 150, .5)
+    for k, c in enumerate(('campo', 'campo_palha', 'campo_oliva', 'campo_claro', 'campo', 'campo_palha', 'campo_oliva')):
+        faixa(c, 640 + k * 34, 14 + k * 2, 150 - k * 7, .5 + k * .45)
+    faixa('grama', 860, 20, 170, 2.4)
+
+    # vila: casinhas e igreja
+    def casinha(x, y, w, h, parede, tel, tel2):
+        R(parede, x, y, w, h)
+        P(tel, [(x - 9, y + 3), (x + w * .28, y - h * .7), (x + w * .72, y - h * .7), (x + w + 9, y + 3)])
+        P(tel2, [(x + w * .72, y - h * .7), (x + w + 9, y + 3), (x + w * .62, y + 3)])
+        R('janela_luz', x + w * .12, y + h * .25, w * .22, h * .4)
+        R('janela_luz', x + w * .66, y + h * .25, w * .22, h * .4)
+        R('madeira_escura', x + w * .41, y + h * .4, w * .2, h * .6)
+
+    R('parede_creme', 790, 600, 96, 74)
+    P('telha_azul', [(780, 604), (810, 560), (868, 560), (896, 604)])
+    R('parede_sombra', 850, 528, 44, 146)
+    P('telha_azul_escura', [(843, 532), (872, 446), (901, 532)])
+    R('ouro', 867, 424, 10, 24)
+    E('janela_luz', 872, 562, 13, n=14)
+    for x in (802, 830):
+        R('janela_luz', x, 624, 16, 30)
+    casinha(700, 650, 74, 46, 'parede_rosa', 'telha', 'telha_escura')
+    casinha(912, 656, 66, 44, 'parede_creme', 'telha_escura', 'telha')
+    casinha(60, 626, 70, 44, 'parede_creme', 'telha', 'telha_escura')
+    casinha(150, 646, 60, 40, 'parede_azul', 'telha_azul', 'telha_azul_escura')
+    for x, y, s in ((30, 675, 30), (232, 668, 26), (680, 690, 22), (795, 690, 26), (990, 690, 30), (760, 660, 18)):
+        R('madeira', x - 4, y, 8, s)
+        fofo('mata', x, y - s * .3, s * .8, s, 7)
+        fofo('folha_clara', x - s * .2, y - s * .55, s * .45, s * .5, 5)
+
+    # árvore grande à direita (tronco antes da casa)
+    def copa(cx, cy, rx, ry, c1, c2, c3):
+        fofo(c1, cx, cy, rx, ry, 12, .12)
+        fofo(c2, cx - rx * .18, cy - ry * .2, rx * .62, ry * .58, 9, .15)
+        fofo(c3, cx - rx * .3, cy - ry * .36, rx * .3, ry * .27, 6, .16)
+
+    P('madeira_escura', [(848, 1010), (876, 900), (866, 770), (905, 800), (932, 735), (940, 830), (920, 900), (945, 1010)])
+    P('madeira', [(866, 1008), (886, 900), (884, 810), (900, 830), (904, 920), (896, 1008)])
+    for cx, cy, rx, ry, cs in ((965, 730, 95, 90, ('outono_vinho', 'outono', 'outono_claro')),
+                               (840, 735, 90, 85, ('outono', 'outono_claro', 'ouro')),
+                               (915, 650, 105, 90, ('outono', 'outono_claro', 'ouro')),
+                               (975, 835, 70, 65, ('outono_vinho', 'outono', 'outono_claro')),
+                               (830, 825, 62, 56, ('outono_vinho', 'outono', 'outono_claro'))):
+        copa(cx, cy, rx, ry, *cs)
+
+    # ciprestes à esquerda
+    for x, base, h in ((62, 1000, 250), (130, 985, 185)):
+        fofo('mata_escura', x, base - h / 2, h * .15, h / 2, 14, .1)
+        fofo('mata', x - h * .03, base - h * .55, h * .085, h * .36, 11, .12)
+        fofo('folha_clara', x - h * .05, base - h * .62, h * .035, h * .2, 7, .14)
+
+    # casa principal
+    def tijolos(x, y, w, h, a, b, c, fw=34, fh=22):
+        R(c, x, y, w, h)
+        j = 0
+        yy = y
+        while yy < y + h - 8:
+            xx = x - (fw / 2 if j % 2 else 0)
+            while xx < x + w:
+                x0, x1 = max(x, xx), min(x + w, xx + fw)
+                if x1 - x0 > 13:
+                    R(a if r.random() < .6 else b, x0, yy, x1 - x0, min(fh, y + h - yy))
+                xx += fw
+            yy += fh
+            j += 1
+
+    def escamas(yt, yb, xt0, xt1, xb0, xb1, cores, fileiras, fundo):
+        P(fundo, [(xt0, yt), (xt1, yt), (xb1, yb), (xb0, yb)])
+        hf = (yb - yt) / fileiras
+        for i in reversed(range(fileiras)):
+            t_ = (i + 1) / fileiras
+            a, b = xt0 + (xb0 - xt0) * t_, xt1 + (xb1 - xt1) * t_
+            n = max(1, int((b - a) / 36))
+            lw = (b - a) / n
+            for k in range(n):
+                x = a + k * lw
+                y = yt + i * hf - 8
+                P(cores[(k + i * 2 + (k * i) % 3) % len(cores)],
+                  [(x, y), (x + lw, y), (x + lw, y + hf), (x + lw * .72, y + hf + 8),
+                   (x + lw * .28, y + hf + 8), (x, y + hf)])
+
+    def vidraca(x, y, w, h, flores=True, venezianas=True):
+        if venezianas:
+            for vx in (x - w * .42 - 8, x + w + 8):
+                R('veneziana', vx, y - 4, w * .42, h + 8)
+                for q in range(2):
+                    R('veneziana_clara', vx + 6, y + 4 + q * h / 2, w * .42 - 12, h / 2 - 12)
+        R('moldura', x - 7, y - 7, w + 14, h + 14)
+        for i in range(2):
+            for j in range(2):
+                R(('janela_luz', 'janela_clara')[(i + j) % 2], x + i * w / 2 + 2, y + j * h / 2 + 2, w / 2 - 4, h / 2 - 4)
+        if flores:
+            R('madeira', x - 12, y + h + 8, w + 24, 22)
+            for k in range(5):
+                fx = x - 2 + k * (w + 4) / 4
+                fofo('folha_clara', fx, y + h + 8, 15, 12, 5)
+                E(('flor_vermelha', 'flor_rosa', 'flor_branca')[k % 3], fx, y + h + 2, 9, n=10)
+
+    # chaminé e fumaça
+    for x, y, rx, ry in ((640, 620, 34, 22), (668, 578, 44, 28), (712, 534, 56, 32)):
+        fofo('nevoa', x, y, rx, ry, 7, .16)
+        fofo('branco', x - rx * .2, y - ry * .2, rx * .55, ry * .5, 5, .14)
+    tijolos(592, 650, 66, 150, 'pedra', 'pedra_clara', 'pedra_escura', 30, 24)
+    R('pedra_escura', 582, 636, 86, 20)
+
+    # ala direita
+    tijolos(618, 850, 190, 150, 'parede_creme', 'parede_luz', 'parede_sombra', 46, 26)
+    escamas(752, 862, 600, 778, 600, 838, ('telha', 'telha_escura', 'telha_clara'), 5, 'telha_sombra')
+    vidraca(678, 892, 70, 66)
+
+    # corpo principal
+    tijolos(212, 820, 408, 180, 'parede_creme', 'parede_luz', 'parede_sombra', 50, 27)
+    P('parede_luz', [(212, 822), (416, 660), (620, 822)])
+    escamas(668, 830, 318, 514, 178, 654, ('telha', 'telha_escura', 'telha_clara'), 8, 'telha_sombra')
+    P('madeira_escura', [(174, 830), (318, 660), (514, 660), (658, 830), (640, 840), (505, 678), (327, 678), (192, 840)])
+    R('madeira_escura', 310, 650, 212, 18)
+    # água-furtada
+    for cx in (318, 514):
+        R('parede_creme', cx - 50, 712, 100, 74)
+        P('telha_sombra', [(cx - 70, 722), (cx, 660), (cx + 70, 722)])
+        P('telha_azul', [(cx - 46, 716), (cx, 678), (cx + 46, 716)])
+        vidraca(cx - 27, 724, 54, 50, flores=False, venezianas=False)
+    E('moldura', 416, 748, 30, n=24)
+    for k in range(4):
+        a = k * math.pi / 2
+        P('janela_luz' if k % 2 else 'janela_clara', [(416, 748)] + [(416 + 24 * math.cos(a + t * math.pi / 8), 748 + 24 * math.sin(a + t * math.pi / 8)) for t in range(5)])
+    vidraca(272, 868, 66, 70)
+    vidraca(494, 868, 66, 70)
+    # porta com arco e varanda
+    E('pedra', 416, 894, 52, 46)
+    R('pedra', 364, 892, 104, 108)
+    E('porta_escura', 416, 896, 40, 36)
+    R('porta_escura', 376, 896, 80, 104)
+    for k in range(3):
+        R('porta', 380 + k * 25, 900, 22, 96)
+    R('janela_luz', 394, 872, 44, 22)
+    E('ouro', 440, 952, 8, n=10)
+    for x in (352, 468):
+        R('madeira_escura', x + 2, 850, 8, 16)
+        E('ouro', x + 6, 878, 13, 17, n=12)
+    for k, c in enumerate(('pedra_escura', 'pedra', 'pedra_clara')):
+        R(c, 356 - k * 16, 998 + k * 17, 120 + k * 32, 17)
+
+    # jardim
+    faixa('grama', 1038, 8, 120, 1.1)
+    faixa('grama_clara', 1062, 14, 90, .2)
+    for x in (190, 235, 285, 560, 610, 665, 730, 790, 225, 590):
+        fofo('mata', x, 1000 + r.uniform(-4, 14), 36, 30, 8)
+        fofo('folha_clara', x - 7, 992 + r.uniform(-4, 10), 20, 17, 6)
+        for k in range(3):
+            E(('flor_vermelha', 'flor_rosa', 'flor_roxa', 'flor_branca')[r.randrange(4)], x - 18 + k * 18, 1004 + r.uniform(-14, 14), 9, n=10)
+    # cerca
+    for a, b in ((-10, 300), (540, 1010)):
+        R('cerca_sombra', a, 1058, b - a, 12)
+        R('cerca_sombra', a, 1088, b - a, 12)
+        for x in range(a + 8, b - 14, 36):
+            P('cerca', [(x, 1048), (x + 9, 1034), (x + 18, 1048), (x + 18, 1112), (x, 1112)])
+    # caminho de pedras
+    P('terra', [(376, 1048), (456, 1048), (480, 1110), (560, 1175), (540, 1215), (350, 1215), (390, 1150), (400, 1100)])
+    for y, xs, rx in ((1066, (396, 434), 18), (1098, (422, 458), 19), (1132, (420, 464, 506), 21), (1168, (414, 464, 518), 24), (1199, (384, 440, 500), 27)):
+        for x in xs:
+            E(('pedra', 'pedra_clara')[r.randrange(2)], x + r.uniform(-4, 4), y, rx, 13, r.uniform(-12, 12), 14)
+
+    # riacho com reflexos, margens e ponte
+    fita('terra_escura', lambda x: 1202 + 16 * math.sin(x / 140), lambda x: H + 20)
+    fita('agua', lambda x: 1222 + 16 * math.sin(x / 140), lambda x: H + 20)
+    fita('agua_funda', lambda x: 1300 + 18 * math.sin(x / 110 + 2), lambda x: H + 20)
+    for i in range(38):
+        x = 40 + (i * 263) % 940
+        y = 1250 + (i * 47) % 140
+        E(('agua_clara', 'ceu_rosa', 'agua_clara', 'ceu_ouro', 'ceu_lilas')[i % 5], x, y, r.uniform(32, 62), 9, 0, 16)
+    for x in range(12, 1000, 58):
+        y = 1205 + 16 * math.sin(x / 140)
+        if 330 < x < 580:
+            continue
+        E(('pedra', 'pedra_clara', 'pedra_escura')[r.randrange(3)], x, y + 8, r.uniform(22, 30), r.uniform(14, 18), 0, 12)
+    # ponte de madeira em arco
+    arco = lambda x: 1212 - 38 * math.sin(math.pi * (x - 300) / 330)
+    fita('madeira_escura', arco, lambda x: arco(x) + 44, 300, 630, 15)
+    for k in range(11):
+        x = 303 + k * 30
+        P('madeira' if k % 2 else 'madeira_clara', [(x, arco(x) + 6), (x + 26, arco(x + 26) + 6), (x + 26, arco(x + 26) + 30), (x, arco(x) + 30)])
+    for k in range(6):
+        x = 306 + k * 62
+        R('madeira', x, arco(x) - 48, 14, 54)
+        E('madeira_clara', x + 7, arco(x) - 50, 11, n=10)
+    fita('madeira_clara', lambda x: arco(x) - 40, lambda x: arco(x) - 26, 306, 626, 16)
+
+    # primeiro plano: tufos de folhas, flores e juncos
+    for cx, cy in ((35, 1150), (115, 1175), (195, 1158), (700, 1160), (790, 1178), (880, 1150), (965, 1172), (270, 1178), (625, 1170)):
+        fofo('mata', cx, cy, 55, 34, 9)
+        fofo('grama_clara', cx - 10, cy - 10, 30, 18, 6)
+        cor = ('flor_vermelha', 'flor_rosa', 'flor_roxa', 'ouro', 'flor_branca')[r.randrange(5)]
+        for dx, dy in ((-28, -16), (8, -30), (32, -4)):
+            for k in range(5):
+                a = 2 * math.pi * k / 5
+                E(cor, cx + dx + 12 * math.cos(a), cy + dy + 12 * math.sin(a), 9, 8, 0, 10)
+            E('amarelo' if cor != 'ouro' else 'telha', cx + dx, cy + dy, 8, n=10)
+    for x0 in (40, 930):
+        for k in range(5):
+            x = x0 + k * 14 - 20
+            P('mata_escura', [(x - 6, 1345), (x + (k - 2) * 14, 1215 + abs(k - 2) * 18), (x + 6, 1345)])
+            E('madeira', x + (k - 2) * 12, 1235 + abs(k - 2) * 18, 7, 20, (k - 2) * 8, 12)
+
+    # pássaros
+    for x, y, s in ((500, 262, 1.7), (592, 222, 1.4), (420, 215, 1.3)):
+        P('madeira_escura', [(x - 34 * s, y - 12 * s), (x - 10 * s, y - 10 * s), (x, y + 2 * s), (x + 10 * s, y - 10 * s),
+                             (x + 34 * s, y - 12 * s), (x + 12 * s, y + 4 * s), (x, y + 16 * s), (x - 12 * s, y + 4 * s)])
+
+
 CORES = {
     'branco': '#ffffff', 'creme': '#fdf0c8', 'bege': '#e6c99b', 'areia': '#d9b06f', 'amarelo': '#ffe14d', 'ouro': '#f9b200',
     'laranja': '#f77f1f', 'pessego': '#ffc49b', 'rosa_claro': '#ffb8d2', 'rosa': '#f4558f', 'vermelho': '#e03131', 'vinho': '#96183a',
     'tijolo': '#b5533c', 'marrom': '#8d5a34', 'marrom_escuro': '#53331f', 'lilas': '#c5a3ee', 'roxo': '#7b45c4', 'noite': '#1f2460',
     'azul_escuro': '#27479e', 'azul': '#3d86e0', 'azul_claro': '#8fc9f5', 'ceu_palido': '#d3edff', 'turquesa': '#25b7b0',
     'verde_escuro': '#216b3a', 'verde': '#46a548', 'verde_claro': '#9ed45f', 'cinza_claro': '#d5d8de', 'cinza': '#9aa0ab', 'cinza_escuro': '#575d6b',
+    'ceu_noite': '#46508f', 'ceu_roxo': '#6a63a8', 'ceu_lilas': '#9b85c1', 'ceu_rosa': '#d596b8', 'ceu_coral': '#ee9a92',
+    'ceu_pessego': '#f8b98d', 'ceu_ouro': '#fbd28a', 'ceu_creme': '#fde8b6', 'neve': '#f7f4fb', 'neve_sombra': '#cfc8e6',
+    'monte_longe': '#a996c4', 'monte_longe2': '#8c7cb0', 'monte': '#7d72a8', 'monte_sombra': '#5c5488', 'nevoa': '#e6dce8',
+    'mata_longe': '#6f8a8c', 'mata': '#4d7a52', 'mata_escura': '#2f5540', 'folha_clara': '#8fae5d',
+    'campo_claro': '#c9cf7e', 'campo': '#a7b862', 'campo_palha': '#e3c778', 'campo_oliva': '#8a9a4f', 'grama': '#6f9a4a', 'grama_clara': '#a4c265',
+    'outono_vinho': '#9c3d35', 'outono': '#cf5f36', 'outono_claro': '#ec8f3e',
+    'parede_creme': '#f1dfbd', 'parede_luz': '#fbeed3', 'parede_sombra': '#cdb28c', 'parede_rosa': '#e9b7a4', 'parede_azul': '#b9cbdc',
+    'telha': '#b9533f', 'telha_escura': '#8f3a33', 'telha_clara': '#d9775a', 'telha_sombra': '#5f2a2b', 'telha_azul': '#57709a', 'telha_azul_escura': '#3a4d72',
+    'madeira_clara': '#c09064', 'madeira': '#8f6243', 'madeira_escura': '#543729', 'janela_luz': '#ffca58', 'janela_clara': '#ffe59a',
+    'moldura': '#fffaf0', 'veneziana': '#2f6f73', 'veneziana_clara': '#4c999a', 'porta': '#9a4a3a', 'porta_escura': '#5d2b25',
+    'pedra_clara': '#d8d0c6', 'pedra': '#b0a69e', 'pedra_escura': '#7b726f', 'cerca': '#f6efe2', 'cerca_sombra': '#c3b3a0',
+    'terra': '#d3b084', 'terra_escura': '#7d5a40', 'agua': '#6f9fc4', 'agua_funda': '#4b74a3', 'agua_clara': '#a9d0e0',
+    'flor_vermelha': '#cf3346', 'flor_rosa': '#ef7fa4', 'flor_roxa': '#8a5cb5', 'flor_branca': '#fff3f4',
 }
 
 
@@ -1023,6 +1306,7 @@ if __name__ == '__main__':
                                       ('Pavão Real', pavao))]
     # pinturas feitas de foto (fonte/foto.py): entram no fim, na ordem desta lista
     fases += [json.loads((RAIZ / 'fonte' / 'fotos' / f'{n}.json').read_text(encoding='utf-8')) for n in ('rosas',)]
+    fases += [monta('Casa no Vale', casa_vale)]
     html = (RAIZ / 'fonte' / 'jogo.html').read_text(encoding='utf-8')
     fontes = '\n'.join(l for l in (RAIZ / 'fonte' / 'fontes.css').read_text(encoding='utf-8').splitlines())
     niveis = (RAIZ / 'fonte' / 'niveis.js').read_text(encoding='utf-8').replace('/*CORES*/{}', json.dumps(CORES, separators=(',', ':')))
