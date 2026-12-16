@@ -57,8 +57,17 @@ def junta(lab, cores, minimo):
     return lab
 
 
-def converte(foto, nome, titulo, cx=.5, partes=700, ncores=22):
+def converte(foto, nome, titulo, cx=.5, partes=700, ncores=22, arte=False):
     img = cv2.imdecode(np.fromfile(foto, np.uint8), cv2.IMREAD_COLOR)
+    if arte:  # a pintura original aparece nas partes pintadas
+        h, w = img.shape[:2]
+        lw, lh = (int(h * W / H), h) if w / h > W / H else (w, int(w * H / W))
+        x, y = int(min(max(cx * w - lw / 2, 0), w - lw)), (h - lh) // 2
+        orig = Image.fromarray(cv2.cvtColor(img[y:y + lh, x:x + lw], cv2.COLOR_BGR2RGB)).resize((W, H), Image.LANCZOS)
+        from PIL import ImageEnhance
+        orig = ImageEnhance.Sharpness(ImageEnhance.Color(orig).enhance(1.12)).enhance(1.25)
+        (gerar.RAIZ / 'arte').mkdir(exist_ok=True)
+        orig.save(gerar.RAIZ / 'arte' / f'{nome}.jpg', quality=84, optimize=True, progressive=True)
     img = recorta(img, cx)
     # realça o contraste da luz e alisa a textura sem perder as bordas
     l = cv2.cvtColor(img, cv2.COLOR_BGR2LAB)
@@ -74,7 +83,7 @@ def converte(foto, nome, titulo, cx=.5, partes=700, ncores=22):
     lab = km.labels_.reshape(img.shape[:2]).astype(np.int32)
     lab = ndimage.median_filter(lab, 3)
     cores = km.cluster_centers_
-    for minimo in (20, 45, 80, 130, 200, 300, 420):
+    for minimo in (20, 45, 80, 130, 200, 300, 420, 600, 850, 1150):
         lab = junta(lab, cores, minimo)
         if regioes(lab)[1] <= partes:
             break
@@ -107,6 +116,7 @@ def converte(foto, nome, titulo, cx=.5, partes=700, ncores=22):
     usadas = [c for c in ordem if any(f[0] == c for f in formas)]
     hexa = ['#%02x%02x%02x' % tuple(rgb[c]) for c in usadas]
     fase = {'nome': titulo, 'cores': hexa,
+            **({'arte': f'arte/{nome}.jpg'} if arte else {}),
             'f': [[usadas.index(c), ' '.join(f'{round(x)} {round(y)}' for x, y in p), [v for l in q for v in l]]
                   for (c, p), q in zip(formas, labs)]}
     (AQUI / 'fotos').mkdir(exist_ok=True)

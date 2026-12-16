@@ -135,7 +135,7 @@ input{-webkit-user-select:text;user-select:text;font:700 18px var(--body);color:
 
 <script>
 'use strict';
-var VERSAO='2026-12-15.27';
+var VERSAO='2026-12-15.28';
 /* ---------- registro do que acontece, para achar bug (fica só neste celular até enviar) ---------- */
 var LOG=(function(){try{return JSON.parse(localStorage.getItem('pv2log'))||[]}catch(e){return []}})(),logT=0;
 function salvaLog(){clearTimeout(logT);logT=0;try{localStorage.setItem('pv2log',JSON.stringify(LOG))}catch(e){LOG=LOG.slice(-500)}}
@@ -164,6 +164,10 @@ function prepara(F){
   return F;
 }
 FASES.forEach(prepara);
+/* pinturas de verdade: a parte pintada mostra o pedaço do quadro */
+FASES.forEach(function(F){if(F.arte){F.img=new Image();F.img.onload=function(){sujo=true};F.img.src=F.arte}});
+function temArte(F){return !!(F.img&&F.img.complete&&F.img.naturalWidth)}
+function tinta(g,F,p){return temArte(F)?g.createPattern(F.img,'no-repeat'):F.cores[p.c]}
 /*NIVEIS*/
 /* desenho i: os fixos já vêm prontos; os níveis são criados quando precisam */
 function fase(i){return FASES[i]||(i>=BASE?(FASES[i]=prepara(NIVEL(i-BASE+1))):undefined)}
@@ -186,7 +190,7 @@ Object.keys(SAVE.jogo).forEach(function(i){if(SAVE.rec[i])delete SAVE.jogo[i]});
 function saldo(){var t=0;SAVE.galeria.forEach(function(q){t+=q.pts});return Math.max(0,t-(SAVE.gasto||0))}
 var PRESENTE=12; // o de Natal já vem liberado
 /* desenhos novos (adultos): acrescentar só no FIM; cada um abre quando o anterior é terminado */
-var SERIE=[20]; // 20 = Casa no Vale (19 = rosas, reprovado pelo dono: fora da série)
+var SERIE=[21]; // 21 = Chalé das Flores (pintura); 19 e 20 reprovados pelo dono, fora da série
 function pintado(i){return !!SAVE.rec[i]||!!(SAVE.jogo[i]&&SAVE.jogo[i].pint.length)}
 function liberado(i){if(pintado(i))return true;var k=SERIE.indexOf(i);return k===0||(k>0&&!!SAVE.rec[SERIE[k-1]])}
 /* na tela: primeiro os terminados (na ordem em que ela fez), depois os começados, por último os novos */
@@ -258,10 +262,12 @@ function pinturaEm(c,i,feitas,linhas){
   c.width=500;c.height=700;g.scale(.5,.5);
   g.fillStyle='#fff';g.fillRect(0,0,W,H);
   g.lineWidth=4;g.lineJoin='round';g.strokeStyle='#b9b2c6';
+  var cor=F.img&&temArte(F)?g.createPattern(F.img,'no-repeat'):null;
   F.partes.forEach(function(p,k){
-    g.fillStyle=tem.has(k)?F.cores[p.c]:'#fff';g.fill(p.p);
+    g.fillStyle=tem.has(k)?cor||F.cores[p.c]:'#fff';g.fill(p.p);
     if(linhas)g.stroke(p.p);
   });
+  if(F.img&&!temArte(F)&&tem.size)F.img.addEventListener('load',function(){pinturaEm(c,i,feitas,linhas)},{once:true});
 }
 function cartao(titulo,legenda,desenho,acao,travado){
   var b=document.createElement('button');b.className='card';b.type='button';b.disabled=!!travado;
@@ -577,13 +583,15 @@ function desenha(){
   if(xadrez.setTransform)xadrez.setTransform(new DOMMatrix().scale(1/s));
   cx.save();cx.beginPath();cx.rect(0,0,W,H);cx.clip();
   var agora=performance.now();
+  var quadro=temArte(F)?(F.pat||(F.pat=cx.createPattern(F.img,'no-repeat'))):null;
   F.partes.forEach(function(p,k){
     if(p.x1<vx0||p.x0>vx1||p.y1<vy0||p.y0>vy1)return;
     var ok=G.feitas.has(k);
-    cx.fillStyle=ok?F.cores[p.c]:(!ver&&p.c===G.cor?xadrez:'#fff');cx.fill(p.p);
-    cx.strokeStyle=ok?(fim?F.cores[p.c]:'rgba(60,40,80,.28)'):'#8d879b';cx.stroke(p.p);
+    cx.fillStyle=ok?quadro||F.cores[p.c]:(!ver&&p.c===G.cor?xadrez:'#fff');cx.fill(p.p);
+    cx.strokeStyle=ok?(fim?F.cores[p.c]:'rgba(60,40,80,.28)'):'#8d879b';if(!(fim&&quadro))cx.stroke(p.p);
     if(ver&&ver.quando[k]&&agora-ver.quando[k]<450){var f=1-(agora-ver.quando[k])/450;cx.fillStyle='rgba(255,255,255,'+f*.8+')';cx.fill(p.p)}
   });
+  if(fim&&quadro)cx.drawImage(F.img,0,0,W,H);
   cx.restore();
   if(fim){ // moldura dourada no quadro pronto
     cx.lineWidth=7/s;cx.strokeStyle='#e8a800';cx.strokeRect(0,0,W,H);cx.lineWidth=2/s;cx.strokeStyle='#fff3c4';cx.strokeRect(0,0,W,H);

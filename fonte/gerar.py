@@ -1307,6 +1307,7 @@ if __name__ == '__main__':
     # pinturas feitas de foto (fonte/foto.py): entram no fim, na ordem desta lista
     fases += [json.loads((RAIZ / 'fonte' / 'fotos' / f'{n}.json').read_text(encoding='utf-8')) for n in ('rosas',)]
     fases += [monta('Casa no Vale', casa_vale)]
+    fases += [json.loads((RAIZ / 'fonte' / 'fotos' / f'{n}.json').read_text(encoding='utf-8')) for n in ('chale',)]
     html = (RAIZ / 'fonte' / 'jogo.html').read_text(encoding='utf-8')
     fontes = '\n'.join(l for l in (RAIZ / 'fonte' / 'fontes.css').read_text(encoding='utf-8').splitlines())
     niveis = (RAIZ / 'fonte' / 'niveis.js').read_text(encoding='utf-8').replace('/*CORES*/{}', json.dumps(CORES, separators=(',', ':')))

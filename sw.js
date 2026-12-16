@@ -1,6 +1,6 @@
 // Com internet: sempre busca a versão nova. Sem internet: usa a cópia guardada.
 var CACHE='pinta-vania-v1';
-var ARQUIVOS=["./", "index.html", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png", "fonts/f0.woff2", "fonts/f1.woff2", "fonts/f2.woff2", "fonts/f3.woff2"];
+var ARQUIVOS=["./", "index.html", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png", "fonts/f0.woff2", "fonts/f1.woff2", "fonts/f2.woff2", "fonts/f3.woff2", "arte/chale.jpg"];
 self.addEventListener('install',function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){
     return c.addAll(ARQUIVOS.map(function(u){return new Request(u,{cache:'reload'})}));
